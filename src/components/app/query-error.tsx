@@ -7,7 +7,20 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 
-function describeError(error: unknown): string {
+function retryAfterMessage(retryAfterMs: number | undefined): string {
+  if (retryAfterMs == null) return " Please wait a moment before retrying."
+
+  const seconds = Math.max(1, Math.ceil(retryAfterMs / 1_000))
+  return ` Try again in about ${seconds} ${seconds === 1 ? "second" : "seconds"}.`
+}
+
+export function describeError(error: unknown): string {
+  if (
+    error instanceof EuroleagueApiError &&
+    (error.status === 429 || error.retryAfterMs != null)
+  ) {
+    return `The EuroLeague API is rate limiting requests.${retryAfterMessage(error.retryAfterMs)}`
+  }
   if (error instanceof EuroleagueApiError) return `The EuroLeague API responded with ${error.status}.`
   if (error instanceof EuroleagueSchemaError) return "The API returned an unexpected shape."
   if (error instanceof EuroleagueNetworkError) return "Could not reach the EuroLeague API."
