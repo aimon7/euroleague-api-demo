@@ -3,7 +3,7 @@ import type { ReactNode } from "react"
 import { Link, createFileRoute } from "@tanstack/react-router"
 
 import { buildLandingSearch } from "@/lib/landing-search"
-import { playerSearchSchema } from "@/lib/player-search"
+import { playerSearchSchema, shotClass, shotView } from "@/lib/player-search"
 import { buildTeamSearch } from "@/lib/team-search"
 import { useClub, usePersonProfile, usePersonSeasonRegistration } from "@/lib/hooks"
 import {
@@ -38,6 +38,12 @@ const PirTrend = lazy(() =>
   }))
 )
 
+const ShotChart = lazy(() =>
+  import("@/components/player/shot-chart").then((module) => ({
+    default: module.ShotChart,
+  }))
+)
+
 export const Route = createFileRoute("/player/$personCode")({
   validateSearch: playerSearchSchema,
   component: PlayerRoute,
@@ -67,7 +73,10 @@ function Section({
 
 function PlayerRoute() {
   const { personCode } = Route.useParams()
-  const { competition, season, club: clubFromSearch } = Route.useSearch()
+  const search = Route.useSearch()
+  const { competition, season, club: clubFromSearch } = search
+  const view = shotView(search)
+  const shotCls = shotClass(search)
   const profile = usePersonProfile(competition, personCode)
   const registration = usePersonSeasonRegistration(competition, personCode, season, {
     enabled: clubFromSearch == null,
@@ -151,6 +160,24 @@ function PlayerRoute() {
           personCode={personCode}
           season={season}
         />
+      </Section>
+
+      <Section
+        title="Shot chart"
+        description="Season shot locations — frequency heatmap, FG%, points per shot, make/miss scatter, and zone volume."
+      >
+        <Suspense
+          fallback={<Skeleton className="h-[420px] w-full rounded-lg" />}
+        >
+          <ShotChart
+            competition={competition}
+            personCode={personCode}
+            season={season}
+            club={clubCode}
+            shotView={view}
+            shotClass={shotCls}
+          />
+        </Suspense>
       </Section>
 
       <Section

@@ -24,6 +24,20 @@ export function getRouter() {
     context: { queryClient } satisfies RouterContext,
     basepath: import.meta.env.BASE_URL,
     scrollRestoration: true,
+    // Ignore ephemeral chart filters so toggling shotView/shotClass reuses
+    // the same scroll slot instead of jumping to the top.
+    getScrollRestorationKey: (location) => {
+      const params = new URLSearchParams()
+      const search = location.search as Record<string, unknown>
+      for (const key of Object.keys(search).sort()) {
+        if (key === "shotView" || key === "shotClass") continue
+        const value = search[key]
+        if (value == null || value === "") continue
+        params.set(key, String(value))
+      }
+      const qs = params.toString()
+      return qs ? `${location.pathname}?${qs}` : location.pathname
+    },
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,
   })
