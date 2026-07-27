@@ -226,18 +226,34 @@ function PartialLoadNotice({
   )
 }
 
+/** Half the width/height of a miss cross, in court SVG units (make radius is 14). */
+const MISS_ARM = 12
+
 function ScatterLayer({ points }: { points: readonly ShotPoint[] }) {
   return (
     <g>
       {points.map((p, i) => {
         const { sx, sy } = courtToSvg(p.x, p.y)
+        if (!p.made) {
+          return (
+            <path
+              key={`${p.x}-${p.y}-${i}`}
+              d={`M ${sx - MISS_ARM} ${sy - MISS_ARM} L ${sx + MISS_ARM} ${sy + MISS_ARM} M ${sx - MISS_ARM} ${sy + MISS_ARM} L ${sx + MISS_ARM} ${sy - MISS_ARM}`}
+              className="stroke-rose-500 dark:stroke-rose-400"
+              strokeWidth={6}
+              strokeLinecap="round"
+              fill="none"
+              opacity={0.85}
+            />
+          )
+        }
         return (
           <circle
             key={`${p.x}-${p.y}-${i}`}
             cx={sx}
             cy={sy}
             r={14}
-            className={p.made ? "fill-chart-2" : "fill-muted-foreground/45"}
+            className="fill-chart-2"
             opacity={0.85}
           />
         )
@@ -314,7 +330,14 @@ function ChartLegend({ mode }: { mode: ShotView }) {
           <span className="size-2.5 rounded-full bg-chart-2" /> Make
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2.5 rounded-full bg-muted-foreground/45" /> Miss
+          <svg
+            viewBox="0 0 10 10"
+            className="size-2.5 stroke-rose-500 dark:stroke-rose-400"
+            aria-hidden="true"
+          >
+            <path d="M1.5 1.5 L8.5 8.5 M1.5 8.5 L8.5 1.5" strokeWidth={2.5} strokeLinecap="round" fill="none" />
+          </svg>{" "}
+          Miss
         </span>
       </div>
     )
