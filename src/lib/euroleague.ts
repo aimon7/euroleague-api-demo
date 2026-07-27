@@ -1,5 +1,5 @@
-import { EuroleagueClient  } from "euroleague-api"
-import type {Competition} from "euroleague-api";
+import { EuroleagueClient } from "euroleague-api"
+import type { Competition } from "euroleague-api"
 
 // One stateless client per competition, created lazily and reused so Euroleague
 // and EuroCup never share a cache identity.
@@ -24,7 +24,12 @@ export function getClient(competition: Competition): EuroleagueClient {
   if (!client) {
     client = new EuroleagueClient({
       competition,
-      retries: 2,
+      retry: {
+        retries: 2,
+        baseDelayMs: 500,
+        maxDelayMs: 10_000,
+        jitter: true,
+      },
       fetch: browserFetch,
     })
     clients.set(competition, client)
