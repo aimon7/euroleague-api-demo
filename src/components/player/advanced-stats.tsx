@@ -44,7 +44,7 @@ const GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
 
 function AdvancedStatCard({ stat }: { stat: AdvancedStat }) {
   return (
-    <Card size="sm">
+    <Card size="sm" className="bg-muted shadow-none ring-0">
       <CardContent className="flex flex-col gap-1.5">
         <div className="flex items-start justify-between gap-2">
           <span className="text-[0.625rem] font-medium tracking-wide text-muted-foreground uppercase">
