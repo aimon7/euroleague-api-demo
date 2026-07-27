@@ -1,5 +1,5 @@
 import { useMemo } from "react"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import type {
   Club,
   ClubRosterMember,
@@ -20,8 +20,9 @@ import type {
   ShotEvent,
 } from "euroleague-api"
 
-import { getClient, seasonLabel } from "./euroleague"
+import { getClient, getLiveFeedClient, seasonLabel } from "./euroleague"
 import { keys } from "./keys"
+import { liveFeedGate } from "./shots/rate-gate"
 import { num } from "./mappers"
 import {
   buildTeamSeasonArc,
@@ -208,19 +209,59 @@ export function usePersonCareerStats(
 
 export interface PlayerSeasonShotsResult {
   shots: ShotEvent[]
-  /** Games without loaded shots, including circuit-breaker-skipped games. */
+  loadedGames: number
   failedGames: number
+  /** Games still queued behind the shared live-feed rate gate. */
+  pendingGames: number
   requestedGames: number
 }
 
-const SHOT_ABORT_AFTER_CONSECUTIVE_FAILURES = 2
+/**
+ * One paced retry that outlasts both the Cloudflare ban (~40s+, and it
+ * extends if hit while active) and the 60s cache TTL of occasionally
+ * CORS-poisoned cached responses. Retrying sooner re-triggers the ban.
+ */
+const SHOT_RETRY_DELAY_MS = 80_000
+
+type GameShotQueryResult = {
+  isSuccess: boolean
+  isError: boolean
+  data?: ShotEvent[]
+  error?: unknown
+}
+
+function combineGameShotResults(
+  results: GameShotQueryResult[],
+): PlayerSeasonShotsResult & { firstError: unknown } {
+  let loadedGames = 0
+  let failedGames = 0
+  let firstError: unknown
+  const shots: ShotEvent[] = []
+  for (const result of results) {
+    if (result.isSuccess && result.data) {
+      loadedGames += 1
+      shots.push(...result.data)
+    } else if (result.isError) {
+      failedGames += 1
+      firstError ??= result.error
+    }
+  }
+  return {
+    shots,
+    loadedGames,
+    failedGames,
+    pendingGames: results.length - loadedGames - failedGames,
+    requestedGames: results.length,
+    firstError,
+  }
+}
 
 /**
- * Shots for one player's games this season.
- * Uses people game codes + shots.getGame (not full-season fan-out) to stay under API limits.
- * Requests stay sequential while SDK 1.2 handles live-feed pacing and retry backoff.
- * A small circuit breaker stops the loop once the upstream remains unavailable.
- * Successful games are cached separately so teammate pages reuse the feed.
+ * Shots for one player's games this season, one query per game so the chart
+ * fills progressively. All Points fetches funnel through `liveFeedGate`
+ * (live.euroleague.net allows ~30 req/min/IP; bursts get Cloudflare 1015
+ * bans that escalate, so pacing — not retrying — is the reliable strategy).
+ * Per-game caching means teammates reuse already-loaded feeds.
  */
 export function usePlayerSeasonShots(
   competition: Competition,
@@ -238,66 +279,46 @@ export function usePlayerSeasonShots(
     return [...codes].sort((a, b) => a - b)
   }, [seasonStats.data])
 
-  const shotsQuery = useQuery({
-    queryKey: [...keys.playerShots(competition, season, personCode), gameCodes] as const,
-    queryFn: async ({ signal }): Promise<PlayerSeasonShotsResult> => {
-      if (gameCodes.length === 0) {
-        return { shots: [], failedGames: 0, requestedGames: 0 }
-      }
-      const client = getClient(competition)
-      const shots: ShotEvent[] = []
-      let failedGames = 0
-      let firstError: unknown
-      let consecutiveFailures = 0
+  const gamesReady = !seasonStats.isPending && !seasonStats.isError
 
-      for (const [index, gameCode] of gameCodes.entries()) {
-        signal.throwIfAborted()
-        const cacheKey = keys.gameShots(competition, season, gameCode)
-        try {
-          const gameShots = await queryClient.fetchQuery({
-            queryKey: cacheKey,
-            queryFn: () =>
-              client.shots.getGame({ season, gameCode, validate: false }),
-            staleTime: DAY,
-            retry: false,
-          })
-          shots.push(...gameShots)
-          consecutiveFailures = 0
-        } catch (error) {
-          failedGames += 1
-          consecutiveFailures += 1
-          firstError ??= error
-          if (
-            consecutiveFailures >= SHOT_ABORT_AFTER_CONSECUTIVE_FAILURES
-          ) {
-            failedGames += gameCodes.length - index - 1
-            break
-          }
-        }
-      }
-
-      if (failedGames === gameCodes.length) {
-        throw firstError ?? new Error("Could not load shot locations.")
-      }
-      return {
-        shots,
-        failedGames,
-        requestedGames: gameCodes.length,
-      }
-    },
-    enabled: personCode.length > 0 && !seasonStats.isPending && !seasonStats.isError,
-    staleTime: DAY,
-    retry: false,
+  const progress = useQueries({
+    queries: gameCodes.map((gameCode) => ({
+      queryKey: keys.gameShots(competition, season, gameCode),
+      queryFn: async ({ signal }: { signal: AbortSignal }): Promise<ShotEvent[]> => {
+        await liveFeedGate.acquire(signal)
+        return getLiveFeedClient(competition).shots.getGame({
+          season,
+          gameCode,
+          validate: false,
+        })
+      },
+      enabled: gamesReady,
+      staleTime: DAY,
+      retry: 1,
+      retryDelay: SHOT_RETRY_DELAY_MS,
+    })),
+    combine: combineGameShotResults,
   })
 
+  const allGamesFailed =
+    gamesReady &&
+    progress.requestedGames > 0 &&
+    progress.failedGames === progress.requestedGames
+  const { firstError, ...data } = progress
+
   return {
-    ...shotsQuery,
-    isPending: seasonStats.isPending || shotsQuery.isPending,
-    isError: seasonStats.isError || shotsQuery.isError,
-    error: seasonStats.error ?? shotsQuery.error,
-    refetch: async () => {
-      await seasonStats.refetch()
-      return shotsQuery.refetch()
+    data: gamesReady ? data : undefined,
+    /** True until the game list is known — the chart has nothing to show yet. */
+    isPending: seasonStats.isPending,
+    isError: seasonStats.isError || allGamesFailed,
+    error: seasonStats.error ?? (allGamesFailed ? firstError : undefined),
+    /** Refetch only what failed: season stats and/or errored game feeds. */
+    retry: async () => {
+      if (seasonStats.isError) await seasonStats.refetch()
+      await queryClient.refetchQueries({
+        queryKey: keys.gameShotsPrefix(competition, season),
+        predicate: (query) => query.state.status === "error",
+      })
     },
   }
 }

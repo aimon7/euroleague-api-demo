@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  inferZoneCode,
-  labelFromPosition,
-  zoneLabel,
-  zoneTickLabel,
-} from "./zone-labels"
+import { inferZoneCode, labelFromPosition, zoneLabel } from "./zone-labels"
 
 describe("zoneLabel", () => {
   it("maps rim and paint from A–C", () => {
@@ -52,12 +47,5 @@ describe("labelFromPosition", () => {
     expect(labelFromPosition(-200, 300)).toBe("Paint (left)")
     expect(labelFromPosition(0, 450)).toBe("In the paint")
     expect(labelFromPosition(-350, 350)).toBe("Mid-range (left)")
-  })
-})
-
-describe("zoneTickLabel", () => {
-  it("shortens long labels", () => {
-    expect(zoneTickLabel("Mid-range (left) (D)")).toBe("Mid L (D)")
-    expect(zoneTickLabel("Above the break 3 (J)")).toBe("Break 3 (J)")
   })
 })

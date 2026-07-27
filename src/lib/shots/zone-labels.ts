@@ -102,15 +102,3 @@ export function zoneLabel(zone: string, avgX: number, avgY: number): string {
   // Keep API letter so duplicate semantic labels stay distinct on the chart.
   return `${name} (${code})`
 }
-
-/** Short tick label for crowded bar charts. */
-export function zoneTickLabel(label: string): string {
-  return label
-    .replace("Mid-range", "Mid")
-    .replace("Above the break 3", "Break 3")
-    .replace("In the paint", "Paint")
-    .replace(" (left)", " L")
-    .replace(" (right)", " R")
-    .replace("Left ", "L ")
-    .replace("Right ", "R ")
-}

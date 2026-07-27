@@ -4,7 +4,7 @@ import type { Competition } from "euroleague-api"
 
 import { QueryError } from "@/components/app/query-error"
 import { CourtSvg } from "@/components/player/court-svg"
-import { ShotZoneBars } from "@/components/player/shot-zone-bars"
+import { ZoneEfficiencyList } from "@/components/player/zone-efficiency-list"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { usePlayerSeasonShots } from "@/lib/hooks"
@@ -86,27 +86,34 @@ export function ShotChart({
     })
   }
 
-  if (shots.isPending) {
+  if (shots.isPending || (shots.data && shots.data.loadedGames === 0 && shots.data.pendingGames > 0)) {
     return <Skeleton className="h-[420px] w-full rounded-lg" />
   }
 
-  if (shots.isError) {
-    return <QueryError error={shots.error} onRetry={() => void shots.refetch()} />
+  if (shots.isError || !shots.data) {
+    return <QueryError error={shots.error} onRetry={() => void shots.retry()} />
   }
 
-  const partialNotice =
-    shots.data && shots.data.failedGames > 0 ? (
+  const { loadedGames, failedGames, pendingGames, requestedGames } = shots.data
+
+  const loadNotice =
+    pendingGames > 0 ? (
+      <p className="text-sm text-muted-foreground" role="status">
+        Loading shot data — {loadedGames} of {requestedGames} games. Requests are
+        paced to respect the EuroLeague API rate limit.
+      </p>
+    ) : failedGames > 0 ? (
       <PartialLoadNotice
-        failedGames={shots.data.failedGames}
-        requestedGames={shots.data.requestedGames}
-        onRetry={() => void shots.refetch()}
+        failedGames={failedGames}
+        requestedGames={requestedGames}
+        onRetry={() => void shots.retry()}
       />
     ) : null
 
   if (playerShots.length === 0) {
     return (
       <div className="space-y-3">
-        {partialNotice}
+        {loadNotice}
         <p className="py-10 text-center text-sm text-muted-foreground" role="status">
           No shot locations for this player in the selected season.
         </p>
@@ -116,7 +123,7 @@ export function ShotChart({
 
   return (
     <div className="space-y-4">
-      {partialNotice}
+      {loadNotice}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <ToggleGroup
@@ -170,7 +177,9 @@ export function ShotChart({
       </div>
 
       {shotView === "zones" ? (
-        <ShotZoneBars zones={zones} />
+        <div className="mx-auto w-full max-w-xl">
+          <ZoneEfficiencyList zones={zones} />
+        </div>
       ) : (
         <div className="flex flex-col items-center gap-3">
           <CourtSvg>

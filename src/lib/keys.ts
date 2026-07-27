@@ -43,9 +43,9 @@ export const keys = {
   personCareerStats: (c: Competition, personCode: string, phase?: PeoplePhaseType) =>
     [...keys.root(c), "person", personCode, "career-stats", phase ?? "ALL"] as const,
 
-  playerShots: (c: Competition, season: number, personCode: string) =>
-    [...keys.root(c), "shots", "player", season, personCode] as const,
   /** Per-game Points feed — shared across players to cut live.euroleague.net 429s. */
+  gameShotsPrefix: (c: Competition, season: number) =>
+    [...keys.root(c), "shots", "game", season] as const,
   gameShots: (c: Competition, season: number, gameCode: number) =>
-    [...keys.root(c), "shots", "game", season, gameCode] as const,
+    [...keys.gameShotsPrefix(c, season), gameCode] as const,
 }
