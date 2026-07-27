@@ -2,13 +2,6 @@ import { useMemo } from "react"
 
 import type { AdvancedStat } from "@/lib/advanced"
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
@@ -36,6 +29,10 @@ const Y_DOMAIN: [(min: number) => number, (max: number) => number] = [
   (max) => Math.ceil((max + 5) / 5) * 5,
 ]
 
+/**
+ * Bare chart body — the hosting section card provides the title and
+ * description.
+ */
 export function TeamRatingsChart({ stats }: { stats: AdvancedStat[] }) {
   const data = useMemo<RatingDatum[]>(() => {
     const valueOf = (key: string) => {
@@ -58,19 +55,7 @@ export function TeamRatingsChart({ stats }: { stats: AdvancedStat[] }) {
     ]
   }, [stats])
 
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-sm">Efficiency ratings</CardTitle>
-        <CardDescription>
-          Points per 100 possessions — scored vs. allowed
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <TeamRatingsChartBody data={data} />
-      </CardContent>
-    </Card>
-  )
+  return <TeamRatingsChartBody data={data} />
 }
 
 function TeamRatingsChartBody({ data }: { data: RatingDatum[] }) {
