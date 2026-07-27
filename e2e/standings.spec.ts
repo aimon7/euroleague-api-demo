@@ -33,10 +33,17 @@ test("standings: 2025-26 season loads without error", async ({ page }) => {
 })
 
 test("standings: shows skeleton rows while loading", async ({ page }) => {
+  // Hold the standings-gating requests open so the table stays in its loading
+  // branch for the whole test. Standings is `enabled: round > 0`, and `round`
+  // stays 0 until `/rounds` resolves, so hanging `/rounds` keeps the static
+  // header + skeleton mounted. This makes the assertion deterministic and
+  // independent of the live EuroLeague API, which intermittently returns
+  // CORS/429 in CI and would otherwise flip the table into an error state.
   await page.route("**/api-live.euroleague.net/**", async (route) => {
     const url = route.request().url()
     if (url.includes("basicstandings") || url.includes("/rounds")) {
-      await new Promise((resolve) => setTimeout(resolve, 2_000))
+      await new Promise(() => {}) // never resolve; Playwright aborts on teardown
+      return
     }
     await route.continue()
   })
