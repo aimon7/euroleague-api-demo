@@ -25,8 +25,8 @@ export function getRouter() {
       queries: {
         // Euroleague season data changes a few times a week at most.
         staleTime: 1000 * 60 * 5,
-        // The SDK already retries API and network failures with rate-limit-aware
-        // backoff. Retrying them here would repeat the entire SDK retry cycle.
+        // The SDK already retries retryable API (429/5xx) and network failures
+        // with backoff. Other API errors are not useful to retry here.
         retry: shouldRetryQuery,
         refetchOnWindowFocus: false,
       },

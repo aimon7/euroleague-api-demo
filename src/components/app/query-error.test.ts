@@ -30,4 +30,18 @@ describe("describeError", () => {
       "The EuroLeague API is rate limiting requests. Please wait a moment before retrying.",
     )
   })
+
+  it("describes non-429 Retry-After responses as temporary unavailability", () => {
+    const error = new EuroleagueApiError(
+      "Service unavailable",
+      503,
+      "https://api-live.euroleague.net",
+      "",
+      3_000,
+    )
+
+    expect(describeError(error)).toBe(
+      "The EuroLeague API is temporarily unavailable. Try again in about 3 seconds.",
+    )
+  })
 })
