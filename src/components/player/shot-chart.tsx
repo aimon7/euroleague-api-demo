@@ -205,7 +205,7 @@ function PartialLoadNotice({
   return (
     <p className="text-sm text-muted-foreground" role="status">
       Loaded {requestedGames - failedGames} of {requestedGames} games — {failedGames}{" "}
-      failed after retries. Totals may be incomplete.{" "}
+      couldn&apos;t be loaded. Totals may be incomplete.{" "}
       <button
         type="button"
         className="underline underline-offset-2 hover:text-foreground"

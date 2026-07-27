@@ -15,10 +15,7 @@ import {
 } from "@/components/ui/table"
 import { RESOURCE_NAMES } from "@/lib/docs/types"
 
-const RESOURCE_SUMMARY: Record<
-  (typeof RESOURCE_NAMES)[number],
-  string
-> = {
+const RESOURCE_SUMMARY: Record<(typeof RESOURCE_NAMES)[number], string> = {
   boxscore: "getGame, getPlayerStats, getQuarterScores, …",
   clubs: "list, get, getRoster, getLogo",
   competitions: "list, get",
@@ -44,9 +41,9 @@ export function GuidePanel() {
           euroleague-api SDK
         </h2>
         <p className="max-w-3xl text-sm text-muted-foreground">
-          A strongly-typed TypeScript client for the public EuroLeague and EuroCup
-          APIs. This demo runs the SDK directly in the browser — no backend or
-          proxy required.
+          A strongly-typed TypeScript client for the public EuroLeague and
+          EuroCup APIs. This demo runs the SDK directly in the browser — no
+          backend or proxy required.
         </p>
       </section>
 
@@ -84,19 +81,29 @@ const stats = await client.players.getStats({
         <CardHeader>
           <CardTitle>Client options</CardTitle>
           <CardDescription>
-            Configure competition, timeouts, retries, and a custom fetch
-            implementation.
+            Configure competition, timeouts, rate-limit-aware retries, live-feed
+            pacing, and a custom fetch implementation.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-3">
           <pre className="overflow-x-auto rounded-lg bg-muted/50 p-4 text-sm leading-relaxed">
             <code>{`const client = new EuroleagueClient({
   competition: "euroleague", // or "eurocup"
   timeoutMs: 60_000,
-  retries: 0,
+  retry: {
+    retries: 2,
+    baseDelayMs: 500,
+    maxDelayMs: 10_000,
+    jitter: true,
+  },
+  liveFeedIntervalMs: 250,
   fetch: customFetch,
 })`}</code>
           </pre>
+          <p className="text-sm text-muted-foreground">
+            Live-feed pacing applies to <code>live.euroleague.net</code>.
+            Standard API hosts are not paced.
+          </p>
         </CardContent>
       </Card>
 
@@ -148,9 +155,14 @@ const stats = await client.players.getStats({
             <code>EuroleagueValidationError</code>.
           </p>
           <p>
-            Use the <strong>Playground</strong> tab to trigger real API calls and
-            inspect responses. For TanStack Query patterns used in this demo, see{" "}
-            <code>src/lib/hooks.ts</code> in the repository.
+            For rate-limited responses,{" "}
+            <code>EuroleagueApiError.retryAfterMs</code> exposes the parsed{" "}
+            <code>Retry-After</code> delay when the server provides one.
+          </p>
+          <p>
+            Use the <strong>Playground</strong> tab to trigger real API calls
+            and inspect responses. For TanStack Query patterns used in this
+            demo, see <code>src/lib/hooks.ts</code> in the repository.
           </p>
           <p>
             <a

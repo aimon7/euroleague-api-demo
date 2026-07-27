@@ -8,10 +8,14 @@ interface StatCardProps {
   className?: string
 }
 
-/** Compact metric tile: a quiet label over a prominent value, with an optional hint. */
+/**
+ * Compact metric tile: a quiet label over a prominent value, with an optional hint.
+ * Tinted (no ring/shadow) because it always renders inside a section card —
+ * a soft zone rather than a card-in-a-card.
+ */
 export function StatCard({ label, value, hint, className }: StatCardProps) {
   return (
-    <Card size="sm" className={cn("gap-1", className)}>
+    <Card size="sm" className={cn("gap-1 bg-muted shadow-none ring-0", className)}>
       <CardContent className="flex flex-col gap-0.5">
         <span className="text-[0.625rem] font-medium tracking-wide text-muted-foreground uppercase">
           {label}

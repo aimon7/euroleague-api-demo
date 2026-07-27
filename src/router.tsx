@@ -1,10 +1,22 @@
 import { createRouter as createTanStackRouter } from "@tanstack/react-router"
 import { QueryClient } from "@tanstack/react-query"
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query"
+import { EuroleagueApiError, EuroleagueNetworkError } from "euroleague-api"
 import { routeTree } from "./routeTree.gen"
 
 export interface RouterContext {
   queryClient: QueryClient
+}
+
+export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
+  if (
+    error instanceof EuroleagueApiError ||
+    error instanceof EuroleagueNetworkError
+  ) {
+    return false
+  }
+
+  return failureCount < 1
 }
 
 export function getRouter() {
@@ -13,7 +25,9 @@ export function getRouter() {
       queries: {
         // Euroleague season data changes a few times a week at most.
         staleTime: 1000 * 60 * 5,
-        retry: 1,
+        // The SDK already retries retryable API (429/5xx) and network failures
+        // with backoff. Other API errors are not useful to retry here.
+        retry: shouldRetryQuery,
         refetchOnWindowFocus: false,
       },
     },

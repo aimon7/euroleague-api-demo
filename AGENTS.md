@@ -47,6 +47,16 @@ pnpm test:e2e   # routes, search params, or UI navigation changed
 pnpm build      # build output or deploy scripts changed
 ```
 
+**Always run the gates locally before you commit** — the deploy pipeline runs
+`pnpm test:e2e` on every push to `main`, so a red gate here means a red pipeline
+and a blocked deploy. Never commit on the assumption that CI will catch it.
+
+> **Note on e2e:** smoke tests hit the live EuroLeague API directly (CORS) and it
+> rate-limits (429) under concurrent load. Keep `pnpm test:e2e` runs to a low
+> worker count (the config caps at 2), avoid re-running the full suite in a tight
+> loop, and don't assert on live data or console network noise in tests — gate on
+> deterministic UI (loading state, static headers) instead.
+
 **Done when:** browser checks pass for the changed surface; every gate required for this change is green.
 
 ### 3. Review

@@ -2,13 +2,6 @@ import type { Competition } from "euroleague-api"
 
 import { useTeamSeasonArc } from "@/lib/hooks"
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import {
   ChartContainer,
   ChartLegend,
   ChartLegendContent,
@@ -37,6 +30,10 @@ function gameTooltipLabel(payload: unknown): string {
   return items?.[0]?.payload?.tooltipLabel ?? ""
 }
 
+/**
+ * Bare chart body — the hosting section card provides the title and
+ * description.
+ */
 export function TeamSeasonArcChart({
   competition,
   season,
@@ -60,19 +57,7 @@ export function TeamSeasonArcChart({
     )
   }
 
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-sm">Season arc</CardTitle>
-        <CardDescription>
-          Game margin with a calculated 3-game rolling margin from SDK schedule scores
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <TeamSeasonArcChartBody data={arc.data} />
-      </CardContent>
-    </Card>
-  )
+  return <TeamSeasonArcChartBody data={arc.data} />
 }
 
 function TeamSeasonArcChartBody({

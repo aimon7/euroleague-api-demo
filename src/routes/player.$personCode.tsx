@@ -1,5 +1,4 @@
-import { lazy, Suspense } from "react"
-import type { ReactNode } from "react"
+import { lazy } from "react"
 import { Link, createFileRoute } from "@tanstack/react-router"
 
 import { buildLandingSearch } from "@/lib/landing-search"
@@ -17,6 +16,12 @@ import {
 import { PlayerHeader } from "@/components/player/player-header"
 import { SeasonSummary } from "@/components/player/season-summary"
 import { AdvancedStats } from "@/components/player/advanced-stats"
+import {
+  ChartSection,
+  SECTIONS,
+  SectionCard,
+  SectionNav,
+} from "@/components/player/page-sections"
 import { personDisplayName } from "@/components/player/format"
 import { Skeleton } from "@/components/ui/skeleton"
 
@@ -48,28 +53,6 @@ export const Route = createFileRoute("/player/$personCode")({
   validateSearch: playerSearchSchema,
   component: PlayerRoute,
 })
-
-function Section({
-  title,
-  description,
-  children,
-}: {
-  title: string
-  description: string
-  children: ReactNode
-}) {
-  return (
-    <section className="space-y-3">
-      <div className="space-y-1">
-        <h2 className="font-heading text-lg font-semibold tracking-tight">
-          {title}
-        </h2>
-        <p className="text-sm text-muted-foreground">{description}</p>
-      </div>
-      {children}
-    </section>
-  )
-}
 
 function PlayerRoute() {
   const { personCode } = Route.useParams()
@@ -140,90 +123,62 @@ function PlayerRoute() {
         season={season}
       />
 
-      <Section
-        title="Season averages"
-        description="Per-game production, shooting splits, and season context (PIR/40, starter rate, plus-minus, double-doubles) from people.getSeasonStats and players.getStats misc."
-      >
-        <SeasonSummary
-          competition={competition}
-          personCode={personCode}
-          season={season}
-        />
-      </Section>
+      <div className="grid gap-8 lg:grid-cols-[200px_minmax(0,1fr)]">
+        <SectionNav />
 
-      <Section
-        title="Advanced metrics"
-        description="Derived live in your browser from box-score totals — these aren't returned by the API."
-      >
-        <AdvancedStats
-          competition={competition}
-          personCode={personCode}
-          season={season}
-        />
-      </Section>
+        <div className="space-y-6">
+          <SectionCard section={SECTIONS.seasonAverages}>
+            <SeasonSummary
+              competition={competition}
+              personCode={personCode}
+              season={season}
+            />
+          </SectionCard>
 
-      <Section
-        title="Shot chart"
-        description="Season shot locations — frequency heatmap, FG%, points per shot, make/miss scatter, and zone volume."
-      >
-        <Suspense
-          fallback={<Skeleton className="h-[420px] w-full rounded-lg" />}
-        >
-          <ShotChart
-            competition={competition}
-            personCode={personCode}
-            season={season}
-            club={clubCode}
-            shotView={view}
-            shotClass={shotCls}
-          />
-        </Suspense>
-      </Section>
+          <SectionCard section={SECTIONS.advancedMetrics}>
+            <AdvancedStats
+              competition={competition}
+              personCode={personCode}
+              season={season}
+            />
+          </SectionCard>
 
-      <Section
-        title="Efficiency trend"
-        description="True Shooting % by game, its 3-game rolling trend, and the shooting volume behind each point."
-      >
-        <Suspense
-          fallback={<Skeleton className="h-[300px] w-full rounded-lg" />}
-        >
-          <GameTrend
-            competition={competition}
-            personCode={personCode}
-            season={season}
-          />
-        </Suspense>
-      </Section>
+          <ChartSection section={SECTIONS.shotChart}>
+            <ShotChart
+              competition={competition}
+              personCode={personCode}
+              season={season}
+              club={clubCode}
+              shotView={view}
+              shotClass={shotCls}
+            />
+          </ChartSection>
 
-      <Section
-        title="Plus-minus trend"
-        description="Per-game plus-minus from people.getSeasonStats with a 3-game rolling average."
-      >
-        <Suspense
-          fallback={<Skeleton className="h-[300px] w-full rounded-lg" />}
-        >
-          <PlusMinusTrend
-            competition={competition}
-            personCode={personCode}
-            season={season}
-          />
-        </Suspense>
-      </Section>
+          <ChartSection section={SECTIONS.efficiencyTrend}>
+            <GameTrend
+              competition={competition}
+              personCode={personCode}
+              season={season}
+            />
+          </ChartSection>
 
-      <Section
-        title="PIR trend"
-        description="Per-game PIR (valuation) from people.getSeasonStats with a 3-game rolling average."
-      >
-        <Suspense
-          fallback={<Skeleton className="h-[300px] w-full rounded-lg" />}
-        >
-          <PirTrend
-            competition={competition}
-            personCode={personCode}
-            season={season}
-          />
-        </Suspense>
-      </Section>
+          <ChartSection section={SECTIONS.plusMinusTrend}>
+            <PlusMinusTrend
+              competition={competition}
+              personCode={personCode}
+              season={season}
+            />
+          </ChartSection>
+
+          <ChartSection section={SECTIONS.pirTrend}>
+            <PirTrend
+              competition={competition}
+              personCode={personCode}
+              season={season}
+            />
+          </ChartSection>
+        </div>
+      </div>
     </div>
   )
 }

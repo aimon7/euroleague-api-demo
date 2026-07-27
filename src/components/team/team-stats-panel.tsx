@@ -1,12 +1,17 @@
 import { lazy, Suspense, useMemo } from "react"
+import type { ReactNode } from "react"
+import { CrosshairIcon, HandGrabbingIcon } from "@phosphor-icons/react"
+import type { Icon } from "@phosphor-icons/react"
 import type { Competition, TeamStat } from "euroleague-api"
 
 import { useTeamStats } from "@/lib/hooks"
 import { boxFromTeamStatRow, parseClubRef } from "@/lib/mappers"
 import { teamAdvancedStats } from "@/lib/advanced"
 import type { AdvancedStat } from "@/lib/advanced"
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { QueryError } from "@/components/app/query-error"
+import { cn } from "@/lib/utils"
 import { AdvancedStatCard } from "./advanced-stat-card"
 
 interface TeamStatsPanelProps {
@@ -28,6 +33,168 @@ const TeamSeasonArcChart = lazy(() =>
     default: module.TeamSeasonArcChart,
   }))
 )
+
+// Layout (chosen via prototype round 2, variant "Charts mid-page"): headline
+// ratings strip, shooting-profile section card, charts row, possession-battle
+// section card.
+
+/** The four headline ratings rendered as emphasised tiles at the top. */
+const HEADLINE_KEYS = ["pace", "ortg", "drtg", "net"] as const
+
+interface StatGroupDef {
+  label: string
+  keys: readonly string[]
+}
+
+const SHOOTING_GROUPS: StatGroupDef[] = [
+  { label: "Shooting efficiency", keys: ["efg", "ts", "ftr", "2pr", "3pr"] },
+  { label: "Scoring mix", keys: ["pts2", "pts3", "ptsft"] },
+]
+
+const POSSESSION_GROUPS: StatGroupDef[] = [
+  { label: "Ball control", keys: ["tov", "astto", "ar", "tor"] },
+  { label: "Rebounding", keys: ["oreb", "dreb", "treb"] },
+]
+
+interface StatsSectionDef {
+  title: string
+  description: string
+  icon: Icon
+  accent: string
+}
+
+const SHOOTING_SECTION: StatsSectionDef = {
+  title: "Shooting profile",
+  description: "Efficiency and where the points come from.",
+  icon: CrosshairIcon,
+  accent: "text-violet-600 dark:text-violet-400",
+}
+
+const POSSESSION_SECTION: StatsSectionDef = {
+  title: "Possession battle",
+  description: "Taking care of the ball and winning it back.",
+  icon: HandGrabbingIcon,
+  accent: "text-amber-600 dark:text-amber-400",
+}
+
+function pickStats(stats: AdvancedStat[], keys: readonly string[]): AdvancedStat[] {
+  const byKey = new Map(stats.map((stat) => [stat.key, stat]))
+  const picked: AdvancedStat[] = []
+  for (const key of keys) {
+    const stat = byKey.get(key)
+    if (stat) picked.push(stat)
+  }
+  return picked
+}
+
+function resolveGroups(
+  stats: AdvancedStat[],
+  defs: StatGroupDef[]
+): Array<{ label: string; stats: AdvancedStat[] }> {
+  const groups: Array<{ label: string; stats: AdvancedStat[] }> = []
+  for (const def of defs) {
+    const groupStats = pickStats(stats, def.keys)
+    if (groupStats.length > 0) groups.push({ label: def.label, stats: groupStats })
+  }
+  return groups
+}
+
+/**
+ * The possession groups plus a trailing "Other" group for stats whose key is
+ * neither a headline rating nor in any themed group, so a metric added to the
+ * advanced lib never silently disappears from the page.
+ */
+function possessionGroupsWithLeftovers(
+  stats: AdvancedStat[]
+): Array<{ label: string; stats: AdvancedStat[] }> {
+  const knownKeys = new Set<string>([
+    ...HEADLINE_KEYS,
+    ...SHOOTING_GROUPS.flatMap((group) => group.keys),
+    ...POSSESSION_GROUPS.flatMap((group) => group.keys),
+  ])
+  const leftover = stats.filter((stat) => !knownKeys.has(stat.key))
+  return [
+    ...resolveGroups(stats, POSSESSION_GROUPS),
+    ...(leftover.length > 0 ? [{ label: "Other", stats: leftover }] : []),
+  ]
+}
+
+/** Bordered category card with an accented icon-chip header (player-page treatment). */
+function StatsSectionCard({
+  section,
+  children,
+}: {
+  section: StatsSectionDef
+  children: ReactNode
+}) {
+  return (
+    <Card>
+      <CardHeader className="border-b">
+        <div className="flex items-center gap-3">
+          <span
+            className={cn(
+              "flex size-11 shrink-0 items-center justify-center rounded-lg bg-current/15",
+              section.accent
+            )}
+          >
+            <section.icon aria-hidden className="size-6" weight="duotone" />
+          </span>
+          <div>
+            <h2 className="font-heading text-base font-semibold tracking-tight">
+              {section.title}
+            </h2>
+            <CardDescription>{section.description}</CardDescription>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent>{children}</CardContent>
+    </Card>
+  )
+}
+
+/** Labelled clusters of tinted metric tiles inside a section card. */
+function StatGroupList({
+  groups,
+}: {
+  groups: Array<{ label: string; stats: AdvancedStat[] }>
+}) {
+  return (
+    <div className="space-y-5">
+      {groups.map((group) => (
+        <div key={group.label} className="space-y-2">
+          <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            {group.label}
+          </h3>
+          <div className={STAT_GRID}>
+            {group.stats.map((stat) => (
+              <AdvancedStatCard key={stat.key} stat={stat} />
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function ChartCard({
+  title,
+  description,
+  children,
+}: {
+  title: string
+  description: string
+  children: ReactNode
+}) {
+  return (
+    <Card className="h-full">
+      <CardHeader>
+        <h2 className="font-heading text-sm leading-normal font-medium">{title}</h2>
+        <CardDescription>{description}</CardDescription>
+      </CardHeader>
+      <CardContent>{children}</CardContent>
+    </Card>
+  )
+}
 
 export function TeamStatsPanel({
   competition,
@@ -88,12 +255,14 @@ export function TeamStatsPanel({
   if (traditional.isPending || opponents.isPending || advanced.isPending) {
     return (
       <div className="space-y-4">
-        <Skeleton className="aspect-2/1 w-full rounded-lg" />
-        <div className={STAT_GRID}>
-          {Array.from({ length: 19 }).map((_, i) => (
-            <Skeleton key={i} className="h-24 w-full rounded-lg" />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-24 w-full rounded-xl" />
           ))}
         </div>
+        <Skeleton className="h-80 w-full rounded-xl" />
+        <Skeleton className="h-96 w-full rounded-xl" />
+        <Skeleton className="h-72 w-full rounded-xl" />
       </div>
     )
   }
@@ -108,21 +277,48 @@ export function TeamStatsPanel({
 
   return (
     <div className="space-y-4">
-      <Suspense fallback={<Skeleton className="h-64 w-full rounded-lg" />}>
-        <TeamSeasonArcChart
-          competition={competition}
-          season={season}
-          clubCode={clubCode}
-        />
-      </Suspense>
-      <Suspense fallback={<Skeleton className="h-52 w-full rounded-lg" />}>
-        <TeamRatingsChart stats={stats} />
-      </Suspense>
-      <div className={STAT_GRID}>
-        {stats.map((stat) => (
-          <AdvancedStatCard key={stat.key} stat={stat} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {pickStats(stats, HEADLINE_KEYS).map((stat) => (
+          <AdvancedStatCard key={stat.key} stat={stat} emphasis />
         ))}
       </div>
+
+      <StatsSectionCard section={SHOOTING_SECTION}>
+        <StatGroupList groups={resolveGroups(stats, SHOOTING_GROUPS)} />
+      </StatsSectionCard>
+
+      <div className="grid gap-4 xl:grid-cols-5">
+        <div className="xl:col-span-3">
+          <ChartCard
+            title="Season arc"
+            description="Game margin and calculated 3-game rolling margin."
+          >
+            {/* This mounts only after the three team-stat queries above settle,
+                avoiding a fourth simultaneous API request on tab entry. */}
+            <Suspense fallback={<Skeleton className="h-64 w-full rounded-lg" />}>
+              <TeamSeasonArcChart
+                competition={competition}
+                season={season}
+                clubCode={clubCode}
+              />
+            </Suspense>
+          </ChartCard>
+        </div>
+        <div className="xl:col-span-2">
+          <ChartCard
+            title="Efficiency ratings"
+            description="Points per 100 possessions — scored vs. allowed."
+          >
+            <Suspense fallback={<Skeleton className="h-52 w-full rounded-lg" />}>
+              <TeamRatingsChart stats={stats} />
+            </Suspense>
+          </ChartCard>
+        </div>
+      </div>
+
+      <StatsSectionCard section={POSSESSION_SECTION}>
+        <StatGroupList groups={possessionGroupsWithLeftovers(stats)} />
+      </StatsSectionCard>
     </div>
   )
 }
