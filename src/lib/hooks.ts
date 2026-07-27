@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query"
+import { useMemo } from "react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import type {
   Club,
   ClubRosterMember,
@@ -16,10 +17,13 @@ import type {
   TeamStatsType,
   PlayerStatsMode,
   TeamStatsMode,
+  ShotEvent,
 } from "euroleague-api"
+import { EuroleagueApiError, EuroleagueNetworkError, EuroleagueParseError } from "euroleague-api"
 
-import { getClient, seasonLabel } from "./euroleague"
+import { getClient, getLiveFeedClient, seasonLabel } from "./euroleague"
 import { keys } from "./keys"
+import { num } from "./mappers"
 import {
   buildTeamSeasonArc,
   scheduledGameInvolvesClub,
@@ -201,6 +205,157 @@ export function usePersonCareerStats(
       getClient(competition).people.getCareerStats({ personCode, phase }),
     enabled: personCode.length > 0,
   })
+}
+
+/** Live Points feed is aggressive — one game at a time with gaps + soft 429 backoff. */
+const SHOT_GAME_GAP_MS = 1100
+const SHOT_MAX_ATTEMPTS = 3
+/** After this many rate-limit failures in a row, stop and return a partial load. */
+const SHOT_ABORT_AFTER_RATE_LIMITS = 3
+
+export interface PlayerSeasonShotsResult {
+  shots: ShotEvent[]
+  /** Games where Points feed failed after retries (partial load). */
+  failedGames: number
+  requestedGames: number
+}
+
+async function sleep(ms: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+/**
+ * Browser CORS often strips the 429 body → EuroleagueNetworkError.
+ * Treat transport failures on the live feed as soft rate limits.
+ */
+function isSoftRateLimit(error: unknown): boolean {
+  if (error instanceof EuroleagueApiError && error.status === 429) return true
+  if (error instanceof EuroleagueParseError && error.status === 429) return true
+  if (error instanceof EuroleagueNetworkError) return true
+  return false
+}
+
+async function loadGameShots(
+  client: ReturnType<typeof getLiveFeedClient>,
+  season: number,
+  gameCode: number,
+): Promise<{ ok: true; shots: ShotEvent[] } | { ok: false; rateLimited: boolean }> {
+  let sawRateLimit = false
+  for (let attempt = 0; attempt < SHOT_MAX_ATTEMPTS; attempt++) {
+    try {
+      const shots = await client.shots.getGame({ season, gameCode, validate: false })
+      return { ok: true, shots }
+    } catch (error) {
+      const rateLimited = isSoftRateLimit(error)
+      if (rateLimited) sawRateLimit = true
+      if (attempt === SHOT_MAX_ATTEMPTS - 1) break
+      // Soft 429: 4s → 8s → 16s; other errors: shorter linear backoff
+      const delay = rateLimited ? 4000 * 2 ** attempt : 800 * (attempt + 1)
+      await sleep(delay)
+    }
+  }
+  return { ok: false, rateLimited: sawRateLimit }
+}
+
+/**
+ * Shots for one player's games this season.
+ * Uses people game codes + shots.getGame (not full-season fan-out) to stay under API limits.
+ * Successful games are cached under `keys.gameShots` so teammate pages reuse the feed.
+ */
+export function usePlayerSeasonShots(
+  competition: Competition,
+  personCode: string,
+  season: number,
+) {
+  const queryClient = useQueryClient()
+  const seasonStats = usePersonSeasonStats(competition, personCode, season)
+  const gameCodes = useMemo(() => {
+    const codes = new Set<number>()
+    for (const entry of seasonStats.data?.games ?? []) {
+      const code = num(entry.game.gameCode)
+      if (code > 0) codes.add(code)
+    }
+    return [...codes].sort((a, b) => a - b)
+  }, [seasonStats.data])
+
+  const shotsQuery = useQuery({
+    queryKey: [...keys.playerShots(competition, season, personCode), gameCodes] as const,
+    queryFn: async (): Promise<PlayerSeasonShotsResult> => {
+      if (gameCodes.length === 0) {
+        return { shots: [], failedGames: 0, requestedGames: 0 }
+      }
+      const client = getLiveFeedClient(competition)
+      const results: Array<{ ok: true; shots: ShotEvent[] } | { ok: false }> = []
+      let gapMs = SHOT_GAME_GAP_MS
+      let consecutiveRateLimits = 0
+
+      for (const gameCode of gameCodes) {
+        const cacheKey = keys.gameShots(competition, season, gameCode)
+        const cached = queryClient.getQueryData<ShotEvent[]>(cacheKey)
+        if (cached) {
+          results.push({ ok: true, shots: cached })
+          consecutiveRateLimits = 0
+          continue
+        }
+
+        if (results.length > 0) {
+          await sleep(gapMs)
+        }
+
+        const result = await loadGameShots(client, season, gameCode)
+        if (result.ok) {
+          queryClient.setQueryData(cacheKey, result.shots)
+          results.push({ ok: true, shots: result.shots })
+          gapMs = SHOT_GAME_GAP_MS
+          consecutiveRateLimits = 0
+        } else {
+          results.push({ ok: false })
+          if (result.rateLimited) {
+            consecutiveRateLimits += 1
+            gapMs = Math.min(gapMs * 2, 5000)
+            // Don't keep hammering — return whatever we have so far.
+            if (consecutiveRateLimits >= SHOT_ABORT_AFTER_RATE_LIMITS) {
+              const remaining = gameCodes.length - results.length
+              for (let i = 0; i < remaining; i++) results.push({ ok: false })
+              break
+            }
+          } else {
+            consecutiveRateLimits = 0
+          }
+        }
+      }
+
+      const failedGames = results.filter((r) => !r.ok).length
+      if (failedGames === gameCodes.length) {
+        throw new Error(
+          "Shot locations are temporarily rate-limited by the EuroLeague live feed. Wait a minute and retry.",
+        )
+      }
+      const shots: ShotEvent[] = []
+      for (const result of results) {
+        if (result.ok) shots.push(...result.shots)
+      }
+      return {
+        shots,
+        failedGames,
+        requestedGames: gameCodes.length,
+      }
+    },
+    enabled: personCode.length > 0 && !seasonStats.isPending && !seasonStats.isError,
+    staleTime: DAY,
+    retry: false,
+  })
+
+  return {
+    ...shotsQuery,
+    isPending: seasonStats.isPending || shotsQuery.isPending,
+    isError: seasonStats.isError || shotsQuery.isError,
+    error: seasonStats.error ?? shotsQuery.error,
+    refetch: async () => {
+      await seasonStats.refetch()
+      return shotsQuery.refetch()
+    },
+  }
 }
 
 // --- roster helpers ---------------------------------------------------------

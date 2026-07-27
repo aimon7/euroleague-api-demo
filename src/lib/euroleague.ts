@@ -4,6 +4,8 @@ import type {Competition} from "euroleague-api";
 // One stateless client per competition, created lazily and reused so Euroleague
 // and EuroCup never share a cache identity.
 const clients = new Map<Competition, EuroleagueClient>()
+/** Live Points/etc. — callers own backoff; SDK retries amplify 429/CORS storms. */
+const liveClients = new Map<Competition, EuroleagueClient>()
 
 // The SDK calls fetch with two browser-hostile defaults that we correct here:
 //  1. It stores a bare `globalThis.fetch` reference and calls it unbound, which
@@ -28,6 +30,20 @@ export function getClient(competition: Competition): EuroleagueClient {
       fetch: browserFetch,
     })
     clients.set(competition, client)
+  }
+  return client
+}
+
+/** Client for `shots.*` / live feeds — no SDK retries (we back off ourselves). */
+export function getLiveFeedClient(competition: Competition): EuroleagueClient {
+  let client = liveClients.get(competition)
+  if (!client) {
+    client = new EuroleagueClient({
+      competition,
+      retries: 0,
+      fetch: browserFetch,
+    })
+    liveClients.set(competition, client)
   }
   return client
 }
