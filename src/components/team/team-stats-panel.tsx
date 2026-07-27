@@ -293,6 +293,8 @@ export function TeamStatsPanel({
             title="Season arc"
             description="Game margin and calculated 3-game rolling margin."
           >
+            {/* This mounts only after the three team-stat queries above settle,
+                avoiding a fourth simultaneous API request on tab entry. */}
             <Suspense fallback={<Skeleton className="h-64 w-full rounded-lg" />}>
               <TeamSeasonArcChart
                 competition={competition}
