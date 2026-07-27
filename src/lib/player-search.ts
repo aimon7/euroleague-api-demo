@@ -8,7 +8,7 @@ const clubSchema = z.catch(z.optional(z.string()), undefined)
 
 const shotViewSchema = z.catch(
   z.enum(["frequency", "fgPct", "pps", "scatter", "zones"]),
-  "frequency",
+  "frequency"
 )
 
 const shotClassSchema = z.catch(z.enum(["all", "2", "3"]), "all")
