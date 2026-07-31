@@ -29,10 +29,11 @@ Reached when all six are live on their routes, gates green, and the catalog rows
 <!-- one line per resolved ticket -->
 
 - [Team pace vs league average](issues/01-team-pace-vs-league-average.md) — Shipped T-19 as a zero-fetch, signed one-decimal chip on the existing Pace headline card; no rank.
+- [Player advanced: API vs computed](issues/02-player-advanced-api-vs-computed.md) — Shipped P-18 as a resilient six-metric comparison block with paired `From API` / `Calculated` values.
 
 ## Not yet specified
 
-- Whether **P-18**'s `api`-vs-`computed` presentation is best as paired badges on existing cards or a dedicated compare table — the two shipped-slice outcomes (does the SDK field match our formula closely?) will decide.
+None currently.
 
 ## Out of scope
 

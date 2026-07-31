@@ -1,12 +1,59 @@
+import { num, pct } from "../mappers"
 import type { BoxTotals } from "../mappers"
 import * as f from "./formulas"
-import {  REFERENCES } from "./types"
-import type {AdvancedStat} from "./types";
+import { REFERENCES } from "./types"
+import type { AdvancedStat } from "./types"
+
+type ApiRow = Record<string, unknown> | undefined
+
+export interface PlayerAdvancedComparison {
+  key: string
+  label: string
+  api: AdvancedStat
+  computed: AdvancedStat
+}
+
+const PLAYER_ADVANCED_REFERENCE =
+  "https://github.com/aimon7/euroleague-api#players--teams"
+
+const COMPARISON_FIELDS = [
+  {
+    key: "efg",
+    apiKey: "effectiveFieldGoalPercentage",
+    parse: pct,
+  },
+  {
+    key: "ts",
+    apiKey: "trueShootingPercentage",
+    parse: pct,
+  },
+  {
+    key: "oreb",
+    apiKey: "offensiveReboundsPercentage",
+    parse: pct,
+  },
+  {
+    key: "dreb",
+    apiKey: "defensiveReboundsPercentage",
+    parse: pct,
+  },
+  {
+    key: "ftr",
+    apiKey: "freeThrowsRate",
+    parse: (value: unknown) =>
+      typeof value === "string" && value.includes("%") ? pct(value) / 100 : num(value),
+  },
+  {
+    key: "astto",
+    apiKey: "assistsToTurnoversRatio",
+    parse: num,
+  },
+] as const
 
 /**
  * Tier-A advanced stats for a player, computed in-flight from the player's
- * season totals plus their team's and opponents' totals. The EuroLeague API
- * does not return these for players, so every entry is `source: "computed"`.
+ * season totals plus their team's and opponents' totals. Every entry remains
+ * `source: "computed"` even when a matching API value is compared in the UI.
  */
 export function playerAdvancedStats(
   player: BoxTotals,
@@ -39,4 +86,29 @@ export function playerAdvancedStats(
     c("astto", "AST/TO", f.assistToTurnoverRatio(player), "ratio", "AST / TOV", REFERENCES.bbrGlossary),
     c("stlblk40", "STL+BLK/40", f.stlBlkPer40(player), "number", "(STL + BLK) / MP × 40", REFERENCES.northwestern),
   ]
+}
+
+/** Pair like-for-like player metrics from the advanced API and local formulas. */
+export function playerAdvancedComparisons(
+  computedStats: readonly AdvancedStat[],
+  api?: ApiRow,
+): PlayerAdvancedComparison[] {
+  const computedByKey = new Map(computedStats.map((stat) => [stat.key, stat]))
+
+  return COMPARISON_FIELDS.flatMap(({ key, apiKey, parse }) => {
+    const computed = computedByKey.get(key)
+    if (!computed) return []
+
+    const rawValue = api?.[apiKey]
+    const apiStat: AdvancedStat = {
+      ...computed,
+      key: `${key}-api`,
+      value: rawValue == null ? null : parse(rawValue),
+      source: "api",
+      formula: `players.getStats({ type: "advanced" }).${apiKey}`,
+      reference: PLAYER_ADVANCED_REFERENCE,
+    }
+
+    return [{ key, label: computed.label, api: apiStat, computed }]
+  })
 }

@@ -1,4 +1,5 @@
 export * from "./types"
 export * from "./formulas"
-export { playerAdvancedStats } from "./player"
+export { playerAdvancedComparisons, playerAdvancedStats } from "./player"
+export type { PlayerAdvancedComparison } from "./player"
 export { leagueAveragePace, teamAdvancedStats } from "./team"

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { BoxTotals } from "../mappers"
 import * as f from "./formulas"
-import { playerAdvancedStats } from "./player"
+import { playerAdvancedComparisons, playerAdvancedStats } from "./player"
 import { leagueAveragePace, teamAdvancedStats } from "./team"
 
 const player: BoxTotals = {
@@ -127,6 +127,47 @@ describe("assembled advanced stats", () => {
     expect(stats.find((s) => s.key === "ts")?.value).toBeCloseTo(59.666, 2)
     expect(stats.find((s) => s.key === "astto")?.value).toBeCloseTo(1.667, 2)
     expect(stats.find((s) => s.key === "stlblk40")?.value).toBeCloseTo(2.667, 2)
+  })
+
+  it("pairs player API fields with matching computed metrics on the same scale", () => {
+    const computed = playerAdvancedStats(player, team, opp)
+    const comparisons = playerAdvancedComparisons(computed, {
+      effectiveFieldGoalPercentage: "60.0%",
+      trueShootingPercentage: "61.5%",
+      offensiveReboundsPercentage: "8.2%",
+      defensiveReboundsPercentage: "19.4%",
+      freeThrowsRate: "40%",
+      assistsToTurnoversRatio: 1.42,
+    })
+
+    expect(comparisons.map((comparison) => comparison.key)).toEqual([
+      "efg",
+      "ts",
+      "oreb",
+      "dreb",
+      "ftr",
+      "astto",
+    ])
+    expect(comparisons.every((comparison) => comparison.api.source === "api")).toBe(true)
+    expect(
+      Object.fromEntries(
+        comparisons.map((comparison) => [comparison.key, comparison.api.value]),
+      ),
+    ).toEqual({
+      efg: 60,
+      ts: 61.5,
+      oreb: 8.2,
+      dreb: 19.4,
+      ftr: 0.4,
+      astto: 1.42,
+    })
+  })
+
+  it("keeps missing player API comparison values unavailable", () => {
+    const comparisons = playerAdvancedComparisons(playerAdvancedStats(player, team, opp))
+
+    expect(comparisons).toHaveLength(6)
+    expect(comparisons.every((comparison) => comparison.api.value === null)).toBe(true)
   })
 
   it("prefers an API value when present and marks it as api", () => {

@@ -36,7 +36,7 @@ export const SECTIONS = {
     id: "advanced-metrics",
     title: "Advanced metrics",
     description:
-      "Derived live in your browser from box-score totals — these aren't returned by the API.",
+      "Advanced API fields compared with metrics calculated live in your browser from box-score totals.",
     icon: CalculatorIcon,
     accent: "text-violet-600 dark:text-violet-400",
   },

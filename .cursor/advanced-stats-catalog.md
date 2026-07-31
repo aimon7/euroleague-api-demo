@@ -27,7 +27,7 @@ Pick-list for incremental slices on `/team/$clubCode` and `/player/$personCode`.
 | --- | --- | --- |
 | Season averages (PTS, REB, AST, PIR, MIN, STL, BLK, TO, shooting %) | — | `people.getSeasonStats` → [`season-summary.tsx`](../src/components/player/season-summary.tsx) |
 | Season context: PIR/40, starter rate, +/- (avg + season), double-doubles, triple-doubles | P-02, P-03, P-04, P-15 | `people` + `players.getStats({ type: "misc" })` → same file |
-| 15 computed advanced metrics (TS%, eFG%, USG%, AST%, TOV%, OREB%/DREB%/TRB%, STL%, BLK%, 3PAr, FTr, Game Score, AST/TO, STL+BLK/40) | P-01, P-07 (+ Tier-A set) | [`player.ts`](../src/lib/advanced/player.ts) → [`advanced-stats.tsx`](../src/components/player/advanced-stats.tsx) (per club stint) |
+| 15 computed advanced metrics, including six paired API comparisons (eFG%, TS%, OREB%, DREB%, FTr, AST/TO) | P-01, P-07, P-18 (+ Tier-A set) | `players.getStats({ type: "advanced" })` + [`player.ts`](../src/lib/advanced/player.ts) → [`advanced-stats.tsx`](../src/components/player/advanced-stats.tsx) (per club stint) |
 | Efficiency trend (TS% + 3-game rolling + shooting volume) | — | `people.getSeasonStats.games` → [`game-trend.tsx`](../src/components/player/game-trend.tsx) |
 | Plus-minus trend (+ 3-game rolling) | P-05 | [`plus-minus-trend.tsx`](../src/components/player/plus-minus-trend.tsx) |
 | PIR trend (+ 3-game rolling) | P-06 | [`pir-trend.tsx`](../src/components/player/pir-trend.tsx) |
@@ -52,7 +52,7 @@ Still unused / not wired on routes (despite hooks or docs playground coverage):
 
 | Gap | Notes |
 | --- | --- |
-| `players.getStats` `advanced` / `scoring` / full `misc` (wins, losses, gamesStarted as cards) | `misc` is used only for DD/TD; P-16–P-18 still open |
+| `players.getStats` `scoring` / full `misc` (wins, losses, gamesStarted as cards) | `misc` is used only for DD/TD; P-16–P-17 still open |
 | `teams.getStats({ type: "opponentsAdvanced" })` | T-14 |
 | Team traditional counting cards (PPG etc.) | T-18 — traditional is fetched for formulas only |
 | Boxscore season feeds | T-10–T-13 |
@@ -101,7 +101,7 @@ Still unused / not wired on routes (despite hooks or docs playground coverage):
 | P-15 | Double-doubles / triple-doubles | Player | Stat | **shipped** | 1 | new→fetched | api | `players.getStats({ type: "misc" })` | Season context cards |
 | P-16 | Games started / W-L (misc) | Player | Stat | open | 2 | fetched | api | `misc` → `gamesStarted`, `wins`, `losses` (GS already feeds starter rate) | Stat cards |
 | P-17 | Scoring shares (API) | Player | Chart | open | 2 | new | api | `players.getStats({ type: "scoring" })` | Donut / stacked bar |
-| P-18 | Player advanced (API vs computed) | Player | Stat | open | 2 | new | both | `players.getStats({ type: "advanced" })` vs [`player.ts`](../src/lib/advanced/player.ts) | Side-by-side `api`/`computed` badges |
+| P-18 | Player advanced (API vs computed) | Player | Stat | **shipped** | 2 | new→fetched | both | `players.getStats({ type: "advanced" })` vs [`player.ts`](../src/lib/advanced/player.ts) | Dedicated side-by-side `From API` / `Calculated` cards |
 | P-19 | Shot chart | Player | Chart | **shipped** | 2 | new→fetched | api | Per-game `shots.getGame` + rate gate | [`shot-chart.tsx`](../src/components/player/shot-chart.tsx) |
 | P-20 | Shot zone aggregation | Player | Chart | **shipped** | 2 | new→fetched | api | Same feed; `shotView=zones` + zone list | Zones mode + [`zone-efficiency-list.tsx`](../src/components/player/zone-efficiency-list.tsx) |
 | P-21 | Usage / AST% game log | Player | Chart | open | 3 | zero | computed | Needs per-game team totals | Line chart (label approximation) |
@@ -222,7 +222,7 @@ All wired through `apiOnly` / `apiOrComputed` in [`team.ts`](../src/lib/advanced
 | `misc` (DD / TD) | **shipped** (P-15) |
 | `misc` (wins / losses / gamesStarted cards) | open (P-16) |
 | `scoring` | open (P-17) |
-| `advanced` | open (P-18) |
+| `advanced` | **shipped** (P-18) |
 
 #### `misc` fields
 
@@ -250,19 +250,19 @@ All wired through `apiOnly` / `apiOrComputed` in [`team.ts`](../src/lib/advanced
 | `pointsFromThreePointersPercentage` | Pts from 3P % |
 | `pointsFromFreeThrowsPercentage` | Pts from FT % |
 
-#### `advanced` fields (player) — open for API vs computed showcase (P-18)
+#### `advanced` fields (player) — shipped API vs computed showcase (P-18)
 
 | Field | Notes |
 | --- | --- |
-| `effectiveFieldGoalPercentage` | Demo already computes — good `api` vs `computed` showcase |
-| `trueShootingPercentage` | Same |
-| `offensiveReboundsPercentage` | Same |
-| `defensiveReboundsPercentage` | Computed in demo |
+| `effectiveFieldGoalPercentage` | Paired with computed eFG%; API percent string normalized with `pct()` |
+| `trueShootingPercentage` | Paired with computed TS%; API percent string normalized with `pct()` |
+| `offensiveReboundsPercentage` | Paired with computed OREB% |
+| `defensiveReboundsPercentage` | Paired with computed DREB% |
 | `reboundsPercentage` | API only |
-| `assistsToTurnoversRatio` | API only (computed AST/TO already shipped) |
+| `assistsToTurnoversRatio` | Raw numeric ratio paired with computed AST/TO |
 | `assistsRatio`, `turnoversRatio` | API only |
 | `twoPointAttemptsRatio`, `threePointAttemptsRatio` | Player-specific (team uses `twoPointRate`) |
-| `freeThrowsRate` | Demo computes FTr |
+| `freeThrowsRate` | API percent string divided by 100 to match computed `FTA / FGA` ratio |
 | `possesions` | Upstream swagger typo — treat as optional |
 
 ### T-14 · Opponent advanced stats — open
@@ -350,6 +350,7 @@ Same structure with `stats.valuation` on Y axis.
 | T-01 – T-08 | Team advanced API surface |
 | T-19 | Team pace vs league average |
 | P-01 – P-07, P-15 | Player quick metrics + misc DD/TD |
+| P-18 | Player advanced API vs calculated comparisons |
 | P-05, P-06 | +/- and PIR trend charts |
 | P-19, P-20 | Shot chart v1 + zones |
 
@@ -361,7 +362,7 @@ All Tier-1 pick-list IDs are shipped.
 
 | ID | Effort driver |
 | --- | --- |
-| P-16 – P-18 | Finish / extend `players.getStats` (misc W-L, scoring, advanced compare) |
+| P-16 – P-17 | Finish / extend `players.getStats` (misc W-L, scoring) |
 | T-09 | Four Factors radar (data already on route) |
 | T-10, T-11, T-13 | Boxscore season aggregation |
 | T-14 | `opponentsAdvanced` |
@@ -413,6 +414,8 @@ flowchart TB
     people --> seasonSummary[Season averages + context]
     misc --> seasonSummary
     people --> advancedPlayer[Advanced stats computed]
+    playerAdv["players.getStats advanced"] --> advancedCompare["API vs calculated comparison"]
+    advancedPlayer --> advancedCompare
     teamCtx --> advancedPlayer
     people --> gameTrend[TS% trend]
     people --> pmTrend["+/- trend"]
@@ -435,7 +438,7 @@ flowchart TB
   end
 
   subgraph stillOpen [Still open fetches]
-    playerAdvScoring["players.getStats advanced / scoring"]
+    playerScoring["players.getStats scoring"]
     oppAdv["teams.getStats opponentsAdvanced"]
     boxscore["boxscore.getSeasonStats / quarters"]
     games["games.getPointsBreakdown / comparison / scoreEvolution"]
@@ -449,11 +452,11 @@ flowchart TB
 
 ## Open verification notes
 
-- **Advanced stat units:** Some API ratio fields (`assistsRatio`, `turnoversRatio`) may arrive as percentages or raw ratios — confirm in docs playground if formatting looks off.
+- **Advanced stat units:** Player eFG%, TS%, rebound rates, and FTr arrive as percent strings; AST/TO arrives as a raw number. P-18 divides FTr by 100 to match the demo's ratio scale. Team-only `assistsRatio` / `turnoversRatio` remain percent fields.
 - **Player vs team field names:** Players use `twoPointAttemptsRatio`; teams use `twoPointRate`. Catalog lists both.
 - **`people` vs `players.getStats`:** Player route uses `people.getSeasonStats` for game logs; `players.getStats` returns league-wide rows keyed by `player.code` — filter by `personCode` (`findPlayerStatRow`).
 - **Shot rate limits:** Live Points host ~30 req/min/IP; prefer pacing (`liveFeedGate`) over aggressive retries. Cloudflare 1015 bans escalate if retried too soon.
 
 ---
 
-*Last updated: 2026-07-31 — T-19 pace vs league average shipped as a zero-fetch signed delta on the team Pace headline card. All Tier-1 pick-list IDs, the shot-chart slice, and T-19 are shipped; remaining work is Tier 2+.*
+*Last updated: 2026-07-31 — P-18 player advanced comparisons shipped as a dedicated six-metric `From API` / `Calculated` block. All Tier-1 pick-list IDs, the shot-chart slice, T-19, and P-18 are shipped; remaining work is Tier 2+.*

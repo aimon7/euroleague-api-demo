@@ -2,15 +2,21 @@ import { useMemo } from "react"
 import type { Competition } from "euroleague-api"
 import { ArrowSquareOutIcon, CalculatorIcon } from "@phosphor-icons/react"
 
-import { usePersonSeasonStats, useTeamStats } from "@/lib/hooks"
+import { usePersonSeasonStats, usePlayerStats, useTeamStats } from "@/lib/hooks"
 import {
   boxFromTeamStatRow,
+  findPlayerStatRow,
   findTeamStatRow,
   groupPersonGamesByClub,
 } from "@/lib/mappers"
 import type { ClubRef } from "@/lib/mappers"
-import { formatStat, playerAdvancedStats } from "@/lib/advanced"
-import type { AdvancedStat } from "@/lib/advanced"
+import {
+  formatStat,
+  playerAdvancedComparisons,
+  playerAdvancedStats,
+} from "@/lib/advanced"
+import type { AdvancedStat, PlayerAdvancedComparison } from "@/lib/advanced"
+import { Badge } from "@/components/ui/badge"
 import { badgeVariants } from "@/components/ui/badge-variants"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -32,8 +38,13 @@ interface ClubStintBase {
 type Resolution =
   | {
       status: "ok"
+      apiAvailable: boolean
       stints: Array<
-        | (ClubStintBase & { status: "ok"; stats: AdvancedStat[] })
+        | (ClubStintBase & {
+            status: "ok"
+            comparisons: PlayerAdvancedComparison[]
+            computedOnlyStats: AdvancedStat[]
+          })
         | (ClubStintBase & { status: "no-team" })
       >
     }
@@ -41,6 +52,56 @@ type Resolution =
   | null
 
 const GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
+const COMPARISON_GRID = "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+
+function AdvancedComparisonCard({
+  comparison,
+  apiPending,
+}: {
+  comparison: PlayerAdvancedComparison
+  apiPending: boolean
+}) {
+  return (
+    <Card size="sm" className="bg-muted shadow-none ring-0">
+      <CardContent className="flex flex-col gap-3">
+        <span className="text-[0.625rem] font-medium tracking-wide text-muted-foreground uppercase">
+          {comparison.label}
+        </span>
+        <dl className="grid grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <dt>
+              <Badge variant="secondary">From API</Badge>
+            </dt>
+            <dd className="font-heading flex h-5 items-center text-xl leading-none font-semibold tabular-nums">
+              {apiPending ? (
+                <Skeleton className="h-5 w-14 rounded-sm" />
+              ) : (
+                formatStat(comparison.api)
+              )}
+            </dd>
+          </div>
+          <div className="space-y-1 border-l pl-3">
+            <dt>
+              <Badge variant="outline">Calculated</Badge>
+            </dt>
+            <dd className="font-heading text-xl leading-none font-semibold tabular-nums">
+              {formatStat(comparison.computed)}
+            </dd>
+          </div>
+        </dl>
+        <a
+          href={comparison.computed.reference}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex w-fit items-center gap-1 text-[0.625rem] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+        >
+          Methodology
+          <ArrowSquareOutIcon />
+        </a>
+      </CardContent>
+    </Card>
+  )
+}
 
 function AdvancedStatCard({ stat }: { stat: AdvancedStat }) {
   return (
@@ -103,6 +164,7 @@ export function AdvancedStats({ competition, personCode, season }: Props) {
     "opponentsTraditional",
     "Accumulated",
   )
+  const playerAdvanced = usePlayerStats(competition, season, "advanced", "Accumulated")
 
   const resolution = useMemo<Resolution>(() => {
     const games = personStats.data?.games
@@ -112,9 +174,11 @@ export function AdvancedStats({ competition, personCode, season }: Props) {
 
     const clubStints = groupPersonGamesByClub(games)
     if (clubStints.length === 0) return { status: "no-games" }
+    const advancedRow = findPlayerStatRow(playerAdvanced.data, personCode)
 
     return {
       status: "ok",
+      apiAvailable: advancedRow != null,
       stints: clubStints.map((stint) => {
         const teamRow = findTeamStatRow(teams, stint.club.code)
         const opponentRow = findTeamStatRow(opponents, stint.club.code)
@@ -124,18 +188,29 @@ export function AdvancedStats({ competition, personCode, season }: Props) {
         }
         if (!teamRow || !opponentRow) return { ...base, status: "no-team" }
 
+        const stats = playerAdvancedStats(
+          stint.box,
+          boxFromTeamStatRow(teamRow),
+          boxFromTeamStatRow(opponentRow),
+        )
+        const comparisons = playerAdvancedComparisons(stats, advancedRow)
+        const comparedKeys = new Set(comparisons.map((comparison) => comparison.key))
+
         return {
           ...base,
           status: "ok",
-          stats: playerAdvancedStats(
-            stint.box,
-            boxFromTeamStatRow(teamRow),
-            boxFromTeamStatRow(opponentRow),
-          ),
+          comparisons,
+          computedOnlyStats: stats.filter((stat) => !comparedKeys.has(stat.key)),
         }
       }),
     }
-  }, [personStats.data?.games, teamTraditional.data, teamOpponents.data])
+  }, [
+    personStats.data?.games,
+    personCode,
+    playerAdvanced.data,
+    teamTraditional.data,
+    teamOpponents.data,
+  ])
 
   if (personStats.isError) {
     return <QueryError error={personStats.error} onRetry={() => void personStats.refetch()} />
@@ -153,7 +228,6 @@ export function AdvancedStats({ competition, personCode, season }: Props) {
       <QueryError error={teamOpponents.error} onRetry={() => void teamOpponents.refetch()} />
     )
   }
-
   if (resolution === null) {
     return (
       <div className={GRID}>
@@ -175,6 +249,18 @@ export function AdvancedStats({ competition, personCode, season }: Props) {
 
   return (
     <div className="space-y-5">
+      {playerAdvanced.isError ? (
+        <QueryError
+          error={playerAdvanced.error}
+          onRetry={() => void playerAdvanced.refetch()}
+        />
+      ) : !playerAdvanced.isPending && !resolution.apiAvailable ? (
+        <Note>
+          No matching advanced API row is available for this player. The calculated
+          values remain available below.
+        </Note>
+      ) : null}
+
       {resolution.stints.map((stint) => (
         <section key={stint.club.code} className="space-y-2">
           <div className="space-y-1">
@@ -188,10 +274,37 @@ export function AdvancedStats({ competition, personCode, season }: Props) {
           </div>
 
           {stint.status === "ok" ? (
-            <div className={GRID}>
-              {stint.stats.map((stat) => (
-                <AdvancedStatCard key={`${stint.club.code}-${stat.key}`} stat={stat} />
-              ))}
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <div className="space-y-1">
+                  <h4 className="text-sm font-medium">API vs calculated</h4>
+                  <p className="text-xs text-muted-foreground">
+                    Season API values beside this club stint&apos;s calculations. Scope
+                    can differ when a player changes clubs.
+                  </p>
+                </div>
+                <div className={COMPARISON_GRID}>
+                  {stint.comparisons.map((comparison) => (
+                    <AdvancedComparisonCard
+                      key={`${stint.club.code}-${comparison.key}`}
+                      comparison={comparison}
+                      apiPending={playerAdvanced.isPending}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <h4 className="text-sm font-medium">Calculated detail</h4>
+                <div className={GRID}>
+                  {stint.computedOnlyStats.map((stat) => (
+                    <AdvancedStatCard
+                      key={`${stint.club.code}-${stat.key}`}
+                      stat={stat}
+                    />
+                  ))}
+                </div>
+              </div>
             </div>
           ) : (
             <Note>

@@ -283,6 +283,12 @@ function playerStats() {
     },
     doubleDoubles: index % 4,
     tripleDoubles: index % 7 === 0 ? 1 : 0,
+    effectiveFieldGoalPercentage: `${55 - index}%`,
+    trueShootingPercentage: `${60 - index}%`,
+    offensiveReboundsPercentage: `${8 + index}%`,
+    defensiveReboundsPercentage: `${18 + index}%`,
+    freeThrowsRate: `${40 - index}%`,
+    assistsToTurnoversRatio: 1.5 - index * 0.05,
     ...statTotals(FIXTURE_GAME_COUNT, 0.2 - index * 0.01),
   }))
 }
