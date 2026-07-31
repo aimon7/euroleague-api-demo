@@ -30,6 +30,7 @@ pnpm typecheck
 pnpm lint
 pnpm test         # vitest unit tests (advanced-stats formulas)
 pnpm test:e2e     # Playwright headless smoke (clean console + screenshots)
+pnpm test:e2e:live # Playwright checks against the live EuroLeague API
 pnpm build        # SPA build -> dist/client (+ index.html / 404.html / .nojekyll)
 ```
 

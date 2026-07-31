@@ -30,7 +30,8 @@
 | `pnpm typecheck` | `tsc --noEmit` |
 | `pnpm lint` | ESLint |
 | `pnpm test` | Vitest unit tests |
-| `pnpm test:e2e` | Playwright headless smoke tests |
+| `pnpm test:e2e` | Playwright headless smoke tests (API stubbed with `e2e/fixtures`) |
+| `pnpm test:e2e:live` | The `@live` Playwright tests, which hit the real EuroLeague API |
 
 Deployment: GitHub Actions builds and publishes `dist/client` to GitHub Pages. In production the Vite `base` is `/euroleague-api-demo/`.
 
@@ -126,7 +127,7 @@ export function usePlayerStats(
 ## Testing Strategy
 
 - **Unit (Vitest)**: pure functions in `src/lib/advanced` and `src/lib/shots` are tested with **known-value fixtures** so formulas and court helpers have verified expected output.
-- **E2E (Playwright, headless smoke)**: one smoke test per route that asserts a **clean browser console** (no errors/warnings) and captures **screenshot evidence**.
+- **E2E (Playwright, headless smoke)**: one smoke test per route that asserts a **clean browser console** (no errors/warnings) and captures **screenshot evidence**. Specs stub the EuroLeague API with `e2e/fixtures/euroleague-api.ts` so a third-party rate limit (429) can never fail the suite; the handful of checks that must exercise the real API are tagged `@live` and run separately via `pnpm test:e2e:live`.
 - **Gates**: `pnpm typecheck` and `pnpm lint` must pass; these run alongside tests before commit.
 
 ## Boundaries

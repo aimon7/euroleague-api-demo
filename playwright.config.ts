@@ -8,10 +8,10 @@ export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  // These are live smoke tests hitting the EuroLeague API directly (CORS), which
-  // rate-limits aggressively (429 with a multi-minute retry-after) under
-  // concurrent load. Cap workers so a run stays under the burst limit, and retry
-  // on CI to absorb transient network blips.
+  // Specs stub the EuroLeague API (see e2e/fixtures), but the `@live` tests call
+  // it directly (CORS) and it rate-limits aggressively (429 with a multi-minute
+  // retry-after) under concurrent load. Cap workers so a run stays under the
+  // burst limit, and retry on CI to absorb transient network blips.
   retries: process.env.CI ? 2 : 0,
   workers: 2,
   reporter: [["list"]],

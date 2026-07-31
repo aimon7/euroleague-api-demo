@@ -2,32 +2,48 @@ import { test, expect  } from "@playwright/test"
 import type {Page} from "@playwright/test";
 import { mkdirSync } from "node:fs"
 
-// Routes verified on every run. As routes ship, add them here. Detail routes use a
-// real code so live data renders (OLY = Olympiacos; 007143 = a real person code).
+import {
+  FIXTURE_CLUB_CODE,
+  FIXTURE_CLUB_NAME,
+  FIXTURE_PLAYER,
+  FIXTURE_SHOT_COUNT_LABEL,
+  mockEuroleagueApi,
+} from "./fixtures/euroleague-api"
+
+// Routes verified on every run. As routes ship, add them here. Every route runs
+// against stubbed API responses: the live EuroLeague API rate-limits (429) under
+// CI concurrency, and a third-party throttle must not fail our render check.
+// `pnpm test:e2e:live` covers the real API separately.
 const ROUTES: Array<{ path: string; name: string; ready: (page: Page) => Promise<unknown> }> = [
   {
     path: "/",
     name: "landing",
-    ready: (page) => page.locator('a[href*="/team/"]').first().waitFor({ timeout: 15_000 }),
+    ready: (page) => page.locator('a[href*="/team/"]').first().waitFor(),
   },
   {
-    path: "/team/OLY",
+    path: `/team/${FIXTURE_CLUB_CODE}`,
     name: "team",
     ready: async (page) => {
-      await page.getByRole("heading", { name: /Olympiacos/i }).waitFor({ timeout: 15_000 })
-      await page.locator('a[href*="/player/"]').first().waitFor({ timeout: 15_000 })
+      await page.getByRole("heading", { name: FIXTURE_CLUB_NAME }).waitFor()
+      await page.locator('a[href*="/player/"]').first().waitFor()
     },
   },
   {
     path: "/docs",
     name: "docs",
-    ready: (page) =>
-      page.getByRole("heading", { name: /SDK docs/i }).waitFor({ timeout: 15_000 }),
+    ready: (page) => page.getByRole("heading", { name: /SDK docs/i }).waitFor(),
   },
   {
-    path: "/player/014316",
+    path: `/player/${FIXTURE_PLAYER.code}`,
     name: "player",
-    ready: (page) => page.getByRole("heading", { name: /Cory/i }).waitFor({ timeout: 15_000 }),
+    ready: async (page) => {
+      await page.getByRole("heading", { name: FIXTURE_PLAYER.name }).waitFor()
+      // Charts are lazy chunks, and the shot chart additionally waits on the
+      // per-game shot feeds. Waiting for both proves those bundles mount
+      // without errors, and keeps the screenshot evidence complete.
+      await page.locator(".recharts-surface").first().waitFor()
+      await page.getByText(FIXTURE_SHOT_COUNT_LABEL).waitFor()
+    },
   },
 ]
 
@@ -57,6 +73,7 @@ for (const route of ROUTES) {
     })
     page.on("pageerror", (err) => errors.push(err.message))
 
+    await mockEuroleagueApi(page)
     await page.goto(route.path, { waitUntil: "load" })
     await route.ready(page)
     await settlePage(page)

@@ -1,22 +1,15 @@
 import { test, expect } from "@playwright/test"
 
-// Theme toggling is a pure client concern. The live EuroLeague API is called
-// directly from the browser and intermittently returns CORS/429 failures in CI;
-// those network errors are environmental noise, not theme defects, so ignore
-// them here (consistent with the CORS filter in standings.spec.ts).
-const IGNORE = [
-  /React DevTools/i,
-  /Download the React/i,
-  /\[vite\]/i,
-  /tanstack/i,
-  /CORS policy/i,
-  /Failed to load resource/i,
-  /net::ERR_FAILED/i,
-  /api-live\.euroleague\.net/i,
-]
+import { mockEuroleagueApi } from "./fixtures/euroleague-api"
+
+// Theme toggling is a pure client concern, so this spec runs against stubbed
+// API responses: the live EuroLeague API intermittently returns CORS/429
+// failures that stall `networkidle` and add console noise unrelated to themes.
+const IGNORE = [/React DevTools/i, /Download the React/i, /\[vite\]/i, /tanstack/i]
 
 test.describe("theme toggle", () => {
   test("defaults to dark, switches themes, and persists", async ({ page }) => {
+    await mockEuroleagueApi(page)
     const errors: string[] = []
     page.on("console", (msg) => {
       if (msg.type() === "error" && !IGNORE.some((re) => re.test(msg.text()))) {
