@@ -2,6 +2,11 @@
 
 Agent-facing workflow and entry points for this repo. Architecture, routes, stack, and SDK surface are in [`docs/SPEC.md`](docs/SPEC.md) — reach for that **legwork** before guessing layout or behaviour.
 
+> **Run the tests before every commit — no exceptions.** `pnpm typecheck`,
+> `pnpm lint`, `pnpm test`, and `pnpm test:e2e` must all be green locally before
+> you run `git commit`. `main` deploys on push, so a test you skipped here is a
+> broken deploy there. Details in [Gate](#2-gate).
+
 ## Finish workflow
 
 Four phases, in order. Declare work complete only when **every** phase criterion below is met.
@@ -51,11 +56,13 @@ pnpm build      # build output or deploy scripts changed
 `pnpm test:e2e` on every push to `main`, so a red gate here means a red pipeline
 and a blocked deploy. Never commit on the assumption that CI will catch it.
 
-> **Note on e2e:** smoke tests hit the live EuroLeague API directly (CORS) and it
-> rate-limits (429) under concurrent load. Keep `pnpm test:e2e` runs to a low
-> worker count (the config caps at 2), avoid re-running the full suite in a tight
-> loop, and don't assert on live data or console network noise in tests — gate on
-> deterministic UI (loading state, static headers) instead.
+> **Note on e2e:** the EuroLeague API is called straight from the browser (CORS)
+> and rate-limits (429) under concurrent load, so `pnpm test:e2e` stubs it with
+> [`e2e/fixtures/euroleague-api.ts`](e2e/fixtures/euroleague-api.ts) — call
+> `await mockEuroleagueApi(page)` before `page.goto` in every new spec, and
+> assert on deterministic UI rather than live rows or console network noise.
+> Tests tagged `@live` hit the real API, are excluded from `pnpm test:e2e` (an
+> upstream outage must not block a deploy), and run via `pnpm test:e2e:live`.
 
 **Done when:** browser checks pass for the changed surface; every gate required for this change is green.
 
@@ -111,7 +118,8 @@ pnpm typecheck
 pnpm lint
 pnpm test         # Vitest unit tests
 pnpm build        # SPA → dist/client (+ index.html / 404.html / .nojekyll)
-pnpm test:e2e     # Playwright smoke tests
+pnpm test:e2e     # Playwright smoke tests (stubbed API)
+pnpm test:e2e:live # Playwright checks against the live EuroLeague API
 pnpm gen:sdk-manifest  # regenerate scripts/sdk-method-manifest.json from ../euroleague-api
 pnpm check:catalog     # vitest drift check — catalog vs SDK manifest
 ```
