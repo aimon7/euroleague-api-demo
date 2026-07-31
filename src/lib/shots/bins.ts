@@ -4,28 +4,32 @@ import type { ShotBin, ShotPoint } from "./types"
 export const BIN_COLS = 24
 export const BIN_ROWS = 22
 
-export function binShots(
-  points: readonly ShotPoint[],
-  cols = BIN_COLS,
-  rows = BIN_ROWS,
-): ShotBin[] {
-  const cellW = (COURT.xMax - COURT.xMin) / cols
-  const cellH = (COURT.yMax - COURT.yMin) / rows
+/** Half-court cell size in cm for the default bin grid. */
+export const CELL_W = (COURT.xMax - COURT.xMin) / BIN_COLS
+export const CELL_H = (COURT.yMax - COURT.yMin) / BIN_ROWS
+
+export function binShots(points: readonly ShotPoint[]): ShotBin[] {
   const map = new Map<string, ShotBin>()
 
   for (const p of points) {
     if (p.x < COURT.xMin || p.x > COURT.xMax) continue
     if (p.y < COURT.yMin || p.y > COURT.yMax) continue
-    const col = Math.min(cols - 1, Math.max(0, Math.floor((p.x - COURT.xMin) / cellW)))
-    const row = Math.min(rows - 1, Math.max(0, Math.floor((p.y - COURT.yMin) / cellH)))
+    const col = Math.min(
+      BIN_COLS - 1,
+      Math.max(0, Math.floor((p.x - COURT.xMin) / CELL_W)),
+    )
+    const row = Math.min(
+      BIN_ROWS - 1,
+      Math.max(0, Math.floor((p.y - COURT.yMin) / CELL_H)),
+    )
     const key = `${col},${row}`
     let bin = map.get(key)
     if (!bin) {
       bin = {
         col,
         row,
-        x: COURT.xMin + (col + 0.5) * cellW,
-        y: COURT.yMin + (row + 0.5) * cellH,
+        x: COURT.xMin + (col + 0.5) * CELL_W,
+        y: COURT.yMin + (row + 0.5) * CELL_H,
         attempts: 0,
         makes: 0,
         pointsSum: 0,

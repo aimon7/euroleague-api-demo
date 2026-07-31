@@ -45,7 +45,7 @@ There are four routes. `competition` (`euroleague` | `eurocup`) and `season` (st
 - **`/team/$clubCode`** — a club header (crest, country, city, venue, president, website) and tabs:
   - **Roster**: players + staff, split by `typeName`.
   - **Stats**: team stats including advanced — both API-provided and computed. Season selector lives in the URL.
-- **`/player/$personCode`** — a player profile (bio, photo), season & career stat cards, a per-game/season trend chart, and computed advanced-stat cards. Season selector lives in the URL.
+- **`/player/$personCode`** — a player profile (bio, photo), season & career stat cards, trend charts, computed advanced-stat cards, and a multi-mode **shot chart** (frequency / FG% / PPS / make-miss / zones) with a zone-efficiency list. Search params: `competition`, `season`, optional `club`, plus `shotView` (`frequency` | `fgPct` | `pps` | `scatter` | `zones`) and `shotClass` (`all` | `2` | `3`).
 - **`/docs`** — SDK documentation with **Guide**, **Reference**, and **Playground** tabs. Search params: `tab` (`guide` | `reference` | `playground`), optional `resource` + `method` for deep links into the playground.
 
 ## Project Structure
@@ -59,6 +59,7 @@ src/
     mappers.ts           SDK row/entity → view-shape mappers (used in select)
     hooks/               typed useQuery wrappers per resource
     advanced/            advanced-stat formulas (pure functions)
+    shots/               court geometry, shot filter/bins/zones (pure; unit-tested)
     ...                  misc helpers (formatting, minutes-unit reconciliation, etc.)
   components/
     ui/                  shadcn/ui (Base UI) components
@@ -94,6 +95,7 @@ A client is created per competition: `new EuroleagueClient({ competition })`. Re
 - Use **Base UI shadcn components only**; do not hand-roll UI primitives.
 - Prefer **deriving values during render** over storing derived state.
 - Keep query keys in the `euroleague-keys.ts` factory and SDK access behind `lib/hooks/`.
+- Shot-chart helpers live in `src/lib/shots/` (geometry, filtering, bins, zones); rates shown on the chart (bin FG%, PPS, zone FG%) are **Calculated** client-side from Points rows and labelled as such in the UI.
 
 A representative typed `useQuery` hook with a `select` mapper, consistent with the SDK:
 
@@ -123,7 +125,7 @@ export function usePlayerStats(
 
 ## Testing Strategy
 
-- **Unit (Vitest)**: pure functions in `src/lib/advanced` are tested with **known-value fixtures** so every formula has a verified expected output.
+- **Unit (Vitest)**: pure functions in `src/lib/advanced` and `src/lib/shots` are tested with **known-value fixtures** so formulas and court helpers have verified expected output.
 - **E2E (Playwright, headless smoke)**: one smoke test per route that asserts a **clean browser console** (no errors/warnings) and captures **screenshot evidence**.
 - **Gates**: `pnpm typecheck` and `pnpm lint` must pass; these run alongside tests before commit.
 

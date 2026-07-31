@@ -2,7 +2,7 @@ import { lazy } from "react"
 import { Link, createFileRoute } from "@tanstack/react-router"
 
 import { buildLandingSearch } from "@/lib/landing-search"
-import { playerSearchSchema, shotClass, shotView } from "@/lib/player-search"
+import { playerSearchSchema } from "@/lib/player-search"
 import { buildTeamSearch } from "@/lib/team-search"
 import { useClub, usePersonProfile, usePersonSeasonRegistration } from "@/lib/hooks"
 import {
@@ -57,9 +57,7 @@ export const Route = createFileRoute("/player/$personCode")({
 function PlayerRoute() {
   const { personCode } = Route.useParams()
   const search = Route.useSearch()
-  const { competition, season, club: clubFromSearch } = search
-  const view = shotView(search)
-  const shotCls = shotClass(search)
+  const { competition, season, club: clubFromSearch, shotView, shotClass } = search
   const profile = usePersonProfile(competition, personCode)
   const registration = usePersonSeasonRegistration(competition, personCode, season, {
     enabled: clubFromSearch == null,
@@ -149,8 +147,8 @@ function PlayerRoute() {
               personCode={personCode}
               season={season}
               club={clubCode}
-              shotView={view}
-              shotClass={shotCls}
+              shotView={shotView}
+              shotClass={shotClass}
             />
           </ChartSection>
 

@@ -58,6 +58,18 @@ describe("isMake / classifyShot", () => {
     expect(classifyShot(make)).toBe("2")
     expect(classifyShot(miss3)).toBe("3")
   })
+
+  it("reads action when idAction is missing", () => {
+    const actionOnly: ShotRow = {
+      idPlayer: "P001",
+      coordX: 0,
+      coordY: 100,
+      action: "2FGM",
+      points: 0,
+    }
+    expect(isMake(actionOnly)).toBe(true)
+    expect(classifyShot(actionOnly)).toBe("2")
+  })
 })
 
 describe("filterPlayerShots", () => {
@@ -67,10 +79,25 @@ describe("filterPlayerShots", () => {
     expect(points[0]?.made).toBe(true)
     expect(points[1]?.shotClass).toBe("3")
   })
+
+  it("drops free throws so they never reach heat or scatter", () => {
+    const ft: ShotRow = {
+      idPlayer: "P001",
+      coordX: 0,
+      coordY: 420,
+      zone: "",
+      idAction: "FTM",
+      points: 1,
+    }
+    const points = filterPlayerShots([make, ft], "P001")
+    expect(points).toHaveLength(1)
+    expect(points[0]?.shotClass).toBe("2")
+    expect(binShots(points).reduce((s, b) => s + b.attempts, 0)).toBe(1)
+  })
 })
 
 describe("applyShotClass", () => {
-  it("filters frequency chips", () => {
+  it("filters shots by class", () => {
     const points = filterPlayerShots([make, miss3], "P001")
     expect(applyShotClass(points, "2")).toHaveLength(1)
     expect(applyShotClass(points, "3")).toHaveLength(1)

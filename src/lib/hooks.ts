@@ -22,7 +22,9 @@ import type {
 
 import { getClient, getLiveFeedClient, seasonLabel } from "./euroleague"
 import { keys } from "./keys"
+import { filterPlayerShots } from "./shots/filter"
 import { liveFeedGate } from "./shots/rate-gate"
+import type { ShotPoint } from "./shots/types"
 import { num } from "./mappers"
 import {
   buildTeamSeasonArc,
@@ -208,7 +210,8 @@ export function usePersonCareerStats(
 }
 
 export interface PlayerSeasonShotsResult {
-  shots: ShotEvent[]
+  /** FG attempts for this player (FTs / non-FG already dropped). */
+  playerShots: ShotPoint[]
   loadedGames: number
   failedGames: number
   /** Games still queued behind the shared live-feed rate gate. */
@@ -230,9 +233,16 @@ type GameShotQueryResult = {
   error?: unknown
 }
 
-function combineGameShotResults(
-  results: GameShotQueryResult[],
-): PlayerSeasonShotsResult & { firstError: unknown } {
+type CombinedGameShots = {
+  shots: ShotEvent[]
+  loadedGames: number
+  failedGames: number
+  pendingGames: number
+  requestedGames: number
+  firstError: unknown
+}
+
+function combineGameShotResults(results: GameShotQueryResult[]): CombinedGameShots {
   let loadedGames = 0
   let failedGames = 0
   let firstError: unknown
@@ -304,14 +314,33 @@ export function usePlayerSeasonShots(
     gamesReady &&
     progress.requestedGames > 0 &&
     progress.failedGames === progress.requestedGames
-  const { firstError, ...data } = progress
+
+  // Shape the view here so ShotChart stays declarative (SPEC select pattern).
+  const data = useMemo((): PlayerSeasonShotsResult | undefined => {
+    if (!gamesReady) return undefined
+    return {
+      playerShots: filterPlayerShots(progress.shots, personCode),
+      loadedGames: progress.loadedGames,
+      failedGames: progress.failedGames,
+      pendingGames: progress.pendingGames,
+      requestedGames: progress.requestedGames,
+    }
+  }, [
+    gamesReady,
+    personCode,
+    progress.shots,
+    progress.loadedGames,
+    progress.failedGames,
+    progress.pendingGames,
+    progress.requestedGames,
+  ])
 
   return {
-    data: gamesReady ? data : undefined,
+    data,
     /** True until the game list is known — the chart has nothing to show yet. */
     isPending: seasonStats.isPending,
     isError: seasonStats.isError || allGamesFailed,
-    error: seasonStats.error ?? (allGamesFailed ? firstError : undefined),
+    error: seasonStats.error ?? (allGamesFailed ? progress.firstError : undefined),
     /** Refetch only what failed: season stats and/or errored game feeds. */
     retry: async () => {
       if (seasonStats.isError) await seasonStats.refetch()

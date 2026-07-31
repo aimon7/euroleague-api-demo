@@ -138,6 +138,20 @@ The "Four Factors" are Dean Oliver's four core determinants of winning (shooting
 
 ---
 
+## Shot chart rates (player route)
+
+Location-based rates on `/player/$personCode` are **Calculated** from Points (`shots.getGame`) rows in `src/lib/shots/`, not from the box-score advanced formulas above. Free throws are excluded; empty API `ZONE` may be inferred from coordinates.
+
+| Metric | Formula | Source |
+| --- | --- | --- |
+| Bin / zone FG% | `100 * makes / attempts` | Calculated |
+| Points per shot (PPS) | `pointsSum / attempts` | Calculated |
+| Shot frequency | attempt count per court bin (relative heat) | Calculated |
+
+UI marks FG%/PPS heat legends and the zone-efficiency list as `Calculated`. Frequency and make/miss scatter are direct visualizations of the Points feed (no rate formula).
+
+---
+
 ## Excluded (and why)
 
 The following advanced metrics are **intentionally NOT implemented**:

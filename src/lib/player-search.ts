@@ -22,14 +22,6 @@ export const playerSearchSchema = z.extend(appSearchSchema, {
 
 export type PlayerSearch = z.infer<typeof playerSearchSchema>
 
-export function shotView(search: PlayerSearch): ShotView {
-  return search.shotView
-}
-
-export function shotClass(search: PlayerSearch): ShotClass {
-  return search.shotClass
-}
-
 export function buildPlayerSearch(input: {
   competition: AppSearch["competition"]
   season: number

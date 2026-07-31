@@ -3,7 +3,7 @@ import type { ShotPoint, ZoneAgg } from "./types"
 
 /**
  * Aggregate FG attempts by API zone (A–J).
- * Skips free throws / non-FG (`shotClass === "other"`) — those often lack ZONE.
+ * Callers should pass FG-only points (`filterPlayerShots` already drops FTs).
  * Empty ZONE is inferred from coordinates so bars never show "Unknown".
  */
 export function aggregateByZone(points: readonly ShotPoint[]): ZoneAgg[] {
@@ -13,8 +13,7 @@ export function aggregateByZone(points: readonly ShotPoint[]): ZoneAgg[] {
   >()
 
   for (const p of points) {
-    if (p.shotClass === "other") continue
-    const raw = (p.zone || "?").trim().toUpperCase() || "?"
+    const raw = p.zone.trim().toUpperCase() || "?"
     const zone = raw === "?" ? inferZoneCode(p.x, p.y) : raw
     const cur = map.get(zone) ?? { attempts: 0, makes: 0, sumX: 0, sumY: 0 }
     cur.attempts += 1

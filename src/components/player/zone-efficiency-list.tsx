@@ -1,3 +1,5 @@
+import { CalculatorIcon } from "@phosphor-icons/react"
+
 import type { ZoneAgg } from "@/lib/shots/types"
 
 /** FG% tone: hot / average / cold. */
@@ -26,7 +28,13 @@ export function ZoneEfficiencyList({ zones }: { zones: ZoneAgg[] }) {
   return (
     <div>
       <div className="pb-1">
-        <h4 className="text-sm font-semibold">Zone efficiency</h4>
+        <div className="flex items-center justify-between gap-2">
+          <h4 className="text-sm font-semibold">Zone efficiency</h4>
+          <span className="inline-flex items-center gap-0.5 text-[0.625rem] font-medium uppercase tracking-wide text-muted-foreground">
+            <CalculatorIcon className="size-2.5" />
+            Calculated
+          </span>
+        </div>
         <p className="text-xs text-muted-foreground">Field-goal attempts only</p>
       </div>
       <ul className="divide-y divide-border">

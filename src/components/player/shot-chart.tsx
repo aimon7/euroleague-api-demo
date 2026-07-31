@@ -1,18 +1,19 @@
-import { useMemo } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import type { Competition } from "euroleague-api"
+import { CalculatorIcon } from "@phosphor-icons/react"
 
 import { QueryError } from "@/components/app/query-error"
 import { CourtSvg } from "@/components/player/court-svg"
 import { ZoneEfficiencyList } from "@/components/player/zone-efficiency-list"
+import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { usePlayerSeasonShots } from "@/lib/hooks"
 import { buildPlayerSearch } from "@/lib/player-search"
 import type { PlayerSearch } from "@/lib/player-search"
-import { binFgPct, binPps, binShots, BIN_COLS, BIN_ROWS, maxAttempts } from "@/lib/shots/bins"
-import { COURT, courtToSvg } from "@/lib/shots/coords"
-import { applyShotClass, filterPlayerShots } from "@/lib/shots/filter"
+import { binFgPct, binPps, binShots, CELL_H, CELL_W, maxAttempts } from "@/lib/shots/bins"
+import { courtToSvg } from "@/lib/shots/coords"
+import { applyShotClass } from "@/lib/shots/filter"
 import type { ShotBin, ShotClass, ShotPoint, ShotView } from "@/lib/shots/types"
 import { aggregateByZone } from "@/lib/shots/zones"
 
@@ -39,6 +40,27 @@ const CLASS_OPTIONS: { value: ShotClass; label: string }[] = [
   { value: "3", label: "3PT" },
 ]
 
+const HEAT_LEGEND: Record<
+  "frequency" | "fgPct" | "pps",
+  { label: string; gradient: string; computed?: boolean }
+> = {
+  frequency: {
+    label: "Lower → higher frequency",
+    gradient:
+      "linear-gradient(to right, color-mix(in oklch, var(--chart-2) 25%, transparent), var(--chart-2))",
+  },
+  fgPct: {
+    label: "Lower → higher FG%",
+    gradient: "linear-gradient(to right, var(--muted), var(--chart-3))",
+    computed: true,
+  },
+  pps: {
+    label: "Lower → higher points/shot",
+    gradient: "linear-gradient(to right, var(--muted), var(--chart-4))",
+    computed: true,
+  },
+}
+
 export function ShotChart({
   competition,
   personCode,
@@ -50,24 +72,9 @@ export function ShotChart({
   const navigate = useNavigate({ from: "/player/$personCode" })
   const shots = usePlayerSeasonShots(competition, personCode, season)
 
-  const playerShots = useMemo(
-    () => (shots.data ? filterPlayerShots(shots.data.shots, personCode) : []),
-    [shots.data, personCode],
-  )
-
-  const displayShots = useMemo(() => {
-    if (shotView === "frequency") return applyShotClass(playerShots, shotClass)
-    return playerShots
-  }, [playerShots, shotView, shotClass])
-
-  const bins = useMemo(() => binShots(displayShots), [displayShots])
-  const zones = useMemo(() => aggregateByZone(playerShots), [playerShots])
-  const peak = maxAttempts(bins)
-
   const patchSearch = (next: Partial<Pick<PlayerSearch, "shotView" | "shotClass">>) => {
-    // Preserve scroll: resetScroll alone can race with history subscribers;
-    // replace avoids a new history entry for chart filter toggles.
-    const y = typeof window !== "undefined" ? window.scrollY : 0
+    // replace + resetScroll:false, plus getScrollRestorationKey ignoring
+    // shotView/shotClass, keep the page from jumping when toggling filters.
     void navigate({
       replace: true,
       resetScroll: false,
@@ -79,10 +86,6 @@ export function ShotChart({
           shotView: next.shotView ?? prev.shotView,
           shotClass: next.shotClass ?? prev.shotClass,
         }),
-    }).then(() => {
-      if (typeof window !== "undefined" && Math.abs(window.scrollY - y) > 1) {
-        window.scrollTo(0, y)
-      }
     })
   }
 
@@ -94,21 +97,40 @@ export function ShotChart({
     return <QueryError error={shots.error} onRetry={() => void shots.retry()} />
   }
 
-  const { loadedGames, failedGames, pendingGames, requestedGames } = shots.data
+  const { playerShots, loadedGames, failedGames, pendingGames, requestedGames } = shots.data
 
-  const loadNotice =
+  const loadingStatus =
     pendingGames > 0 ? (
       <p className="text-sm text-muted-foreground" role="status">
         Loading shot data — {loadedGames} of {requestedGames} games. Requests are
         paced to respect the EuroLeague API rate limit.
       </p>
-    ) : failedGames > 0 ? (
+    ) : null
+
+  // Still pacing in games and none of this player's FGs yet — don't flash empty.
+  if (playerShots.length === 0 && pendingGames > 0) {
+    return (
+      <div className="space-y-3">
+        {loadingStatus}
+        <Skeleton className="h-[420px] w-full rounded-lg" />
+      </div>
+    )
+  }
+
+  const displayShots = applyShotClass(playerShots, shotClass)
+  const bins = binShots(displayShots)
+  const zones = aggregateByZone(displayShots)
+  const peak = maxAttempts(bins)
+
+  const loadNotice =
+    loadingStatus ??
+    (failedGames > 0 ? (
       <PartialLoadNotice
         failedGames={failedGames}
         requestedGames={requestedGames}
         onRetry={() => void shots.retry()}
       />
-    ) : null
+    ) : null)
 
   if (playerShots.length === 0) {
     return (
@@ -153,27 +175,25 @@ export function ShotChart({
           ))}
         </ToggleGroup>
 
-        {shotView === "frequency" ? (
-          <ToggleGroup
-            aria-label="Filter frequency by shot class"
-            value={[shotClass]}
-            onValueChange={(values) => {
-              const next = values[0]
-              if (next === "all" || next === "2" || next === "3") {
-                patchSearch({ shotClass: next })
-              }
-            }}
-            spacing={0}
-            variant="outline"
-            size="sm"
-          >
-            {CLASS_OPTIONS.map((opt) => (
-              <ToggleGroupItem key={opt.value} value={opt.value}>
-                {opt.label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        ) : null}
+        <ToggleGroup
+          aria-label="Filter shots by class"
+          value={[shotClass]}
+          onValueChange={(values) => {
+            const next = values[0]
+            if (next === "all" || next === "2" || next === "3") {
+              patchSearch({ shotClass: next })
+            }
+          }}
+          spacing={0}
+          variant="outline"
+          size="sm"
+        >
+          {CLASS_OPTIONS.map((opt) => (
+            <ToggleGroupItem key={opt.value} value={opt.value}>
+              {opt.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
       </div>
 
       {shotView === "zones" ? (
@@ -192,9 +212,7 @@ export function ShotChart({
           <ChartLegend mode={shotView} />
           <p className="text-xs text-muted-foreground">
             {displayShots.length} shot{displayShots.length === 1 ? "" : "s"}
-            {shotView === "frequency" && shotClass !== "all"
-              ? ` · ${shotClass}PT only`
-              : null}
+            {shotClass !== "all" ? ` · ${shotClass}PT only` : null}
           </p>
         </div>
       )}
@@ -215,13 +233,9 @@ function PartialLoadNotice({
     <p className="text-sm text-muted-foreground" role="status">
       Loaded {requestedGames - failedGames} of {requestedGames} games — {failedGames}{" "}
       couldn&apos;t be loaded. Totals may be incomplete.{" "}
-      <button
-        type="button"
-        className="underline underline-offset-2 hover:text-foreground"
-        onClick={onRetry}
-      >
+      <Button variant="link" size="xs" className="h-auto px-0 text-sm" onClick={onRetry}>
         Retry
-      </button>
+      </Button>
     </p>
   )
 }
@@ -271,15 +285,10 @@ function HeatLayer({
   bins: readonly ShotBin[]
   peak: number
 }) {
-  const cellW = (COURT.xMax - COURT.xMin) / BIN_COLS
-  const cellH = (COURT.yMax - COURT.yMin) / BIN_ROWS
-
   return (
     <g>
       {bins.map((bin) => {
-        const { sx, sy } = courtToSvg(bin.x - cellW / 2, bin.y + cellH / 2)
-        const w = cellW
-        const h = cellH
+        const { sx, sy } = courtToSvg(bin.x - CELL_W / 2, bin.y + CELL_H / 2)
         const fill = binFill(mode, bin, peak)
         if (!fill) return null
         return (
@@ -287,8 +296,8 @@ function HeatLayer({
             key={`${bin.col}-${bin.row}`}
             x={sx}
             y={sy}
-            width={w}
-            height={h}
+            width={CELL_W}
+            height={CELL_H}
             fill={fill}
             stroke="none"
             rx={8}
@@ -342,26 +351,19 @@ function ChartLegend({ mode }: { mode: ShotView }) {
       </div>
     )
   }
-  const label =
-    mode === "frequency"
-      ? "Lower → higher frequency"
-      : mode === "fgPct"
-        ? "Lower → higher FG%"
-        : "Lower → higher points/shot"
+  const { label, gradient, computed } = HEAT_LEGEND[mode]
   return (
     <div className="flex flex-col items-center gap-1">
-      <div
-        className="h-2 w-40 rounded-full"
-        style={{
-          background:
-            mode === "frequency"
-              ? "linear-gradient(to right, color-mix(in oklch, var(--chart-2) 25%, transparent), var(--chart-2))"
-              : mode === "fgPct"
-                ? "linear-gradient(to right, var(--muted), var(--chart-3))"
-                : "linear-gradient(to right, var(--muted), var(--chart-4))",
-        }}
-      />
-      <span className="text-xs text-muted-foreground">{label}</span>
+      <div className="h-2 w-40 rounded-full" style={{ background: gradient }} />
+      <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+        {label}
+        {computed ? (
+          <span className="inline-flex items-center gap-0.5 text-[0.625rem] uppercase tracking-wide">
+            <CalculatorIcon className="size-2.5" />
+            Calculated
+          </span>
+        ) : null}
+      </span>
     </div>
   )
 }

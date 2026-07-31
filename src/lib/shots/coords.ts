@@ -22,9 +22,3 @@ export function courtToSvg(x: number, y: number): { sx: number; sy: number } {
   const sy = COURT.length - (y + COURT.basketFromBaseline)
   return { sx, sy }
 }
-
-export function svgToCourt(sx: number, sy: number): { x: number; y: number } {
-  const x = sx + COURT.xMin
-  const y = COURT.length - sy - COURT.basketFromBaseline
-  return { x, y }
-}

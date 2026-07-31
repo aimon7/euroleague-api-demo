@@ -26,16 +26,22 @@ export function shotBelongsToPlayer(shot: ShotRow, personCode: string): boolean 
   return strip(id) === strip(target)
 }
 
+function shotAction(shot: ShotRow): string {
+  return String(shot.idAction ?? shot.action ?? "")
+    .trim()
+    .toUpperCase()
+}
+
 export function isMake(shot: ShotRow): boolean {
-  const action = String(shot.idAction ?? "").trim().toUpperCase()
-  if (action.endsWith("M") && !action.endsWith("A")) return true
+  const action = shotAction(shot)
+  if (action.endsWith("M")) return true
   if (action.endsWith("A")) return false
   const points = asNumber(shot.points)
   return points != null && points > 0
 }
 
 export function classifyShot(shot: ShotRow): ShotPoint["shotClass"] {
-  const action = String(shot.idAction ?? shot.action ?? "").toUpperCase()
+  const action = shotAction(shot)
   if (action.includes("3")) return "3"
   if (action.includes("2")) return "2"
   const points = asNumber(shot.points)
@@ -67,7 +73,8 @@ export function filterPlayerShots(
   for (const shot of shots) {
     if (!shotBelongsToPlayer(shot, personCode)) continue
     const point = toShotPoint(shot)
-    if (point) out.push(point)
+    // Drop FTs / non-FG — they pollute heat, scatter, and zone FG%.
+    if (point && point.shotClass !== "other") out.push(point)
   }
   return out
 }
