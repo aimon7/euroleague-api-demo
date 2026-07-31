@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { BoxTotals } from "../mappers"
 import * as f from "./formulas"
 import { playerAdvancedComparisons, playerAdvancedStats } from "./player"
-import { leagueAveragePace, teamAdvancedStats } from "./team"
+import { leagueAveragePace, teamAdvancedApiStats, teamAdvancedStats } from "./team"
 
 const player: BoxTotals = {
   gamesPlayed: 10,
@@ -206,5 +206,30 @@ describe("assembled advanced stats", () => {
     const asttoComputed = withoutApi.find((s) => s.key === "astto")
     expect(asttoComputed?.source).toBe("computed")
     expect(asttoComputed?.value).toBeCloseTo(1.5, 2)
+  })
+
+  it("maps the opponent advanced payload without computed fallbacks", () => {
+    const stats = teamAdvancedApiStats({
+      effectiveFieldGoalPercentage: "52.4%",
+      freeThrowsRate: "31%",
+      twoPointRate: "58.5%",
+      assistsToTurnoversRatio: 1.18,
+      defensiveReboundsPercentage: "not available",
+    })
+
+    expect(stats).toHaveLength(14)
+    expect(stats.every((stat) => stat.source === "api")).toBe(true)
+    expect(stats.find((stat) => stat.key === "efg")?.value).toBe(52.4)
+    expect(stats.find((stat) => stat.key === "ftr")?.value).toBe(0.31)
+    expect(stats.find((stat) => stat.key === "2pr")?.value).toBe(0.585)
+    expect(stats.find((stat) => stat.key === "astto")?.value).toBe(1.18)
+    expect(stats.find((stat) => stat.key === "dreb")?.value).toBeNull()
+    const malformed = teamAdvancedApiStats({
+      freeThrowsRate: "%",
+      twoPointRate: " ",
+    })
+    expect(malformed.find((stat) => stat.key === "ftr")?.value).toBeNull()
+    expect(malformed.find((stat) => stat.key === "2pr")?.value).toBeNull()
+    expect(teamAdvancedApiStats()).toEqual([])
   })
 })

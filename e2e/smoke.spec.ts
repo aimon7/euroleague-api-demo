@@ -50,6 +50,20 @@ const ROUTES: Array<{ path: string; name: string; ready: (page: Page) => Promise
           name: "TOV% 15.3% 18.1% Calculated",
         })
       ).toHaveCount(1)
+      const opponentShooting = page
+        .getByRole("heading", { name: "Opponent shooting profile" })
+        .locator("..")
+        .locator("..")
+      await expect(opponentShooting.getByText("From API", { exact: true })).toHaveCount(8)
+      await expect(opponentShooting.getByText("49.8%", { exact: true })).toBeVisible()
+      await expect(opponentShooting.getByText("0.270", { exact: true })).toBeVisible()
+      await expect(opponentShooting.getByText("0.580", { exact: true })).toBeVisible()
+      const opponentPossession = page
+        .getByRole("heading", { name: "Opponent possession profile" })
+        .locator("..")
+        .locator("..")
+      await expect(opponentPossession.getByText("From API", { exact: true })).toHaveCount(6)
+      await expect(opponentPossession.getByText("1.210", { exact: true })).toBeVisible()
     },
   },
   {
@@ -138,3 +152,17 @@ for (const route of ROUTES) {
     expect(errors, `console errors on ${route.path}:\n${errors.join("\n")}`).toEqual([])
   })
 }
+
+test("team stats stay available without an opponent advanced row", async ({ page }) => {
+  await mockEuroleagueApi(page)
+  await page.route(/\/statistics\/teams\/opponentsAdvanced/i, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
+  )
+
+  await page.goto(`/team/${FIXTURE_CLUB_CODE}?panel=stats`, { waitUntil: "load" })
+
+  await expect(page.getByText("Pace", { exact: true })).toBeVisible()
+  await expect(
+    page.getByText("Opponent advanced stats are unavailable for this club this season.")
+  ).toHaveCount(2)
+})

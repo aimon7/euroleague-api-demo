@@ -44,6 +44,7 @@ Pick-list for incremental slices on `/team/$clubCode` and `/player/$personCode`.
 | Four Factors (partial): eFG%, TOV%, OREB%, FT Rate | — | API + computed → [`team.ts`](../src/lib/advanced/team.ts) |
 | Four Factors matchup: team vs opponent season profile | T-09 | Existing team/opponent totals → [`team-four-factors-chart.tsx`](../src/components/team/team-four-factors-chart.tsx) |
 | Full advanced API field set: AST/TO, DREB%, TRB%, assists/turnovers ratio, 2P/3P rate, pts from 2P/3P/FT % | T-01 – T-08 | `teams.getStats({ type: "advanced" })` via `apiOrComputed` / `apiOnly` in [`team.ts`](../src/lib/advanced/team.ts) |
+| Opponent advanced profile: shooting, scoring mix, ball control, and rebounding | T-14 | `teams.getStats({ type: "opponentsAdvanced" })` → API-only secondary groups in [`team-stats-panel.tsx`](../src/components/team/team-stats-panel.tsx) |
 | Stats tab layout: shooting profile + possession battle groups, mid-page charts | — | [`team-stats-panel.tsx`](../src/components/team/team-stats-panel.tsx) |
 | Season margin arc + 3-game rolling margin | — | `schedule.getSeason` → [`team-season-arc-chart.tsx`](../src/components/team/team-season-arc-chart.tsx) |
 | ORtg / DRtg bar chart | — | [`team-ratings-chart.tsx`](../src/components/team/team-ratings-chart.tsx) |
@@ -54,7 +55,6 @@ Still unused / not wired on routes (despite hooks or docs playground coverage):
 
 | Gap | Notes |
 | --- | --- |
-| `teams.getStats({ type: "opponentsAdvanced" })` | T-14 |
 | Team traditional counting cards (PPG etc.) | T-18 — traditional is fetched for formulas only |
 | Boxscore season feeds | T-10–T-13 |
 | Game-level feeds (`getPointsBreakdown`, `getComparison`, `getScoreEvolution`) | T-15–T-17 |
@@ -79,7 +79,7 @@ Still unused / not wired on routes (despite hooks or docs playground coverage):
 | T-11 | Pace trend by round | Team | Chart | open | 2 | new | computed | `boxscore.getSeasonStats` | Line chart |
 | T-12 | Quarter scoring profile | Team | Chart | open | 3 | new | api | `boxscore.getQuarterScoresSeason` | Grouped bar by Q1–Q4 / OT |
 | T-13 | Season game log table | Team | Table | open | 2 | new | api | `boxscore.getSeasonStats` | Sortable table (TanStack Table) |
-| T-14 | Opponent advanced profile | Team | Stat | open | 2 | new | api | `teams.getStats({ type: "opponentsAdvanced" })` | Comparison row or secondary cards |
+| T-14 | Opponent advanced profile | Team | Stat | **shipped** | 2 | new→fetched | api | `teams.getStats({ type: "opponentsAdvanced" })` | API-only secondary cards in shooting / possession groups |
 | T-15 | Fastbreak / 2nd-chance / TO points | Team | Chart | open | 3 | new | api | `games.getPointsBreakdown` per game (N calls) | Stacked bar |
 | T-16 | Starters vs bench split | Team | Chart | open | 3 | new | api | `games.getComparison` | Grouped bar |
 | T-17 | In-game score evolution | Team | Chart | open | 3 | new | api | `games.getScoreEvolution` | Line chart (game drill-down) |
@@ -266,9 +266,11 @@ All wired through `apiOnly` / `apiOrComputed` in [`team.ts`](../src/lib/advanced
 | `freeThrowsRate` | API percent string divided by 100 to match computed `FTA / FGA` ratio |
 | `possesions` | Upstream swagger typo — treat as optional |
 
-### T-14 · Opponent advanced stats — open
+### T-14 · Opponent advanced stats — shipped
 
-**SDK:** `teams.getStats({ type: "opponentsAdvanced" })` — same advanced field vocabulary. Not fetched today.
+**SDK:** `teams.getStats({ type: "opponentsAdvanced" })` — fetched in parallel with the existing team-stat queries.
+
+The Stats tab presents the payload as a defensive mirror inside the existing shooting and possession section cards. `teamAdvancedApiStats` maps the shared advanced field vocabulary without computed fallbacks, so every opponent card is explicitly labelled `From API`.
 
 ---
 
@@ -365,6 +367,7 @@ Same structure with `stats.valuation` on Y axis.
 | --- | --- |
 | T-01 – T-08 | Team advanced API surface |
 | T-09 | Team vs opponent Four Factors matchup |
+| T-14 | Opponent advanced profile |
 | T-19 | Team pace vs league average |
 | P-01 – P-07, P-15 – P-17 | Player quick metrics + misc cards + scoring profile |
 | P-18 | Player advanced API vs calculated comparisons |
@@ -380,7 +383,6 @@ All Tier-1 pick-list IDs are shipped.
 | ID | Effort driver |
 | --- | --- |
 | T-10, T-11, T-13 | Boxscore season aggregation |
-| T-14 | `opponentsAdvanced` |
 | T-18 | Traditional team counting cards |
 | P-08 – P-14 | Mostly UI on existing `people` payload |
 
@@ -445,11 +447,13 @@ flowchart TB
     teamTrad["teams.getStats traditional"]
     teamAdv["teams.getStats advanced"]
     teamOpp["teams.getStats opponentsTraditional"]
+    oppAdv["teams.getStats opponentsAdvanced"]
     sched["schedule.getSeason"]
     teamTrad --> teamComputed[Advanced stats]
     teamAdv --> teamComputed
     teamOpp --> teamComputed
     teamComputed --> statsTab[Shooting + possession groups]
+    oppAdv --> statsTab
     teamComputed --> fourFactors[Four Factors matchup]
     teamOpp --> fourFactors
     sched --> seasonArc[Season margin chart]
@@ -457,7 +461,6 @@ flowchart TB
   end
 
   subgraph stillOpen [Still open fetches]
-    oppAdv["teams.getStats opponentsAdvanced"]
     boxscore["boxscore.getSeasonStats / quarters"]
     games["games.getPointsBreakdown / comparison / scoreEvolution"]
   end
@@ -471,10 +474,11 @@ flowchart TB
 ## Open verification notes
 
 - **Advanced stat units:** Player eFG%, TS%, rebound rates, and FTr arrive as percent strings; AST/TO arrives as a raw number. P-18 divides FTr by 100 to match the demo's ratio scale. Team-only `assistsRatio` / `turnoversRatio` remain percent fields.
+- **Team rate units:** Team `freeThrowsRate`, `twoPointRate`, and `threePointRate` can arrive as percent strings; `teamAdvancedApiStats` divides those by 100 so ratio cards stay on the `0–1` scale.
 - **Player vs team field names:** Players use `twoPointAttemptsRatio`; teams use `twoPointRate`. Catalog lists both.
 - **`people` vs `players.getStats`:** Player route uses `people.getSeasonStats` for game logs; `players.getStats` returns league-wide rows keyed by `player.code` — filter by `personCode` (`findPlayerStatRow`).
 - **Shot rate limits:** Live Points host ~30 req/min/IP; prefer pacing (`liveFeedGate`) over aggressive retries. Cloudflare 1015 bans escalate if retried too soon.
 
 ---
 
-*Last updated: 2026-07-31 — T-09 shipped as a zero-fetch team/opponent Four Factors matchup. All Tier-1 pick-list IDs, the shot-chart slice, T-09, T-19, P-16, P-17, and P-18 are shipped; remaining work is Tier 2+.*
+*Last updated: 2026-07-31 — T-14 shipped as an API-only opponent advanced profile in the team Stats tab. All Tier-1 pick-list IDs, the shot-chart slice, T-09, T-14, T-19, P-16, P-17, and P-18 are shipped; remaining work is Tier 2+.*

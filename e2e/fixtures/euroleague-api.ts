@@ -294,12 +294,24 @@ function teamStats(type: string) {
         : statTotals(FIXTURE_GAME_COUNT, scale)),
     }
 
-    if (normalizedType === "advanced") {
+    if (normalizedType === "advanced" || normalizedType === "opponentsadvanced") {
+      const opponentProfile = normalizedType === "opponentsadvanced"
       return {
         ...base,
-        effectiveFieldGoalPercentage: `${55 - index * 0.2}%`,
-        offensiveReboundsPercentage: `${28 + index * 0.2}%`,
-        freeThrowsRate: 0.4 - index * 0.005,
+        effectiveFieldGoalPercentage: `${(opponentProfile ? 49.8 : 55) - index * 0.2}%`,
+        trueShootingPercentage: `${(opponentProfile ? 54.2 : 59.4) - index * 0.2}%`,
+        offensiveReboundsPercentage: `${(opponentProfile ? 24.5 : 28) + index * 0.2}%`,
+        defensiveReboundsPercentage: `${(opponentProfile ? 68.2 : 72.5) - index * 0.1}%`,
+        reboundsPercentage: `${(opponentProfile ? 47.5 : 51) - index * 0.1}%`,
+        freeThrowsRate: `${(opponentProfile ? 27 : 40) - index * 0.5}%`,
+        assistsToTurnoversRatio: (opponentProfile ? 1.21 : 1.55) - index * 0.01,
+        assistsRatio: `${(opponentProfile ? 17.8 : 20.4) - index * 0.1}%`,
+        turnoversRatio: `${(opponentProfile ? 15.2 : 12.8) + index * 0.1}%`,
+        twoPointRate: `${(opponentProfile ? 58 : 56) - index * 0.2}%`,
+        threePointRate: `${(opponentProfile ? 42 : 44) + index * 0.2}%`,
+        pointsFromTwoPointersPercentage: `${(opponentProfile ? 51 : 49) - index * 0.1}%`,
+        pointsFromThreePointersPercentage: `${(opponentProfile ? 31 : 33) + index * 0.1}%`,
+        pointsFromFreeThrowsPercentage: "18%",
       }
     }
 

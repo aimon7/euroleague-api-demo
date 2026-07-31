@@ -6,7 +6,7 @@ import type { Competition } from "euroleague-api"
 
 import { useTeamStats } from "@/lib/hooks"
 import { boxFromTeamStatRow, findTeamStatRow, parseClubRef } from "@/lib/mappers"
-import { leagueAveragePace, teamAdvancedStats } from "@/lib/advanced"
+import { leagueAveragePace, teamAdvancedApiStats, teamAdvancedStats } from "@/lib/advanced"
 import type { AdvancedStat } from "@/lib/advanced"
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -166,24 +166,72 @@ function StatsSectionCard({
 /** Labelled clusters of tinted metric tiles inside a section card. */
 function StatGroupList({
   groups,
+  headingAs: Heading = "h3",
+  cardContext,
 }: {
   groups: Array<{ label: string; stats: AdvancedStat[] }>
+  headingAs?: "h3" | "h4"
+  cardContext?: string
 }) {
   return (
     <div className="space-y-5">
       {groups.map((group) => (
         <div key={group.label} className="space-y-2">
-          <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          <Heading className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
             {group.label}
-          </h3>
+          </Heading>
           <div className={STAT_GRID}>
             {group.stats.map((stat) => (
-              <AdvancedStatCard key={stat.key} stat={stat} />
+              <AdvancedStatCard key={stat.key} stat={stat} context={cardContext} />
             ))}
           </div>
         </div>
       ))}
     </div>
+  )
+}
+
+function OpponentStatGroupList({
+  title,
+  description,
+  stats,
+  definitions,
+  isPending,
+  error,
+  onRetry,
+}: {
+  title: string
+  description: string
+  stats: AdvancedStat[]
+  definitions: StatGroupDef[]
+  isPending: boolean
+  error: unknown
+  onRetry: () => void
+}) {
+  const groups = resolveGroups(stats, definitions)
+
+  return (
+    <section className="mt-5 space-y-3 border-t pt-5" aria-label={title}>
+      <div>
+        <h3 className="text-sm font-semibold">{title}</h3>
+        <p className="text-xs text-muted-foreground">{description}</p>
+      </div>
+      {isPending ? (
+        <div className={STAT_GRID} aria-busy="true" aria-label={`Loading ${title}`}>
+          {Array.from({ length: 4 }).map((_, index) => (
+            <Skeleton key={index} className="h-20 w-full rounded-xl" />
+          ))}
+        </div>
+      ) : error ? (
+        <QueryError error={error} onRetry={onRetry} />
+      ) : groups.length === 0 ? (
+        <p role="status" className="py-4 text-sm text-muted-foreground">
+          Opponent advanced stats are unavailable for this club this season.
+        </p>
+      ) : (
+        <StatGroupList groups={groups} headingAs="h4" cardContext="Opponent" />
+      )}
+    </section>
   )
 }
 
@@ -215,6 +263,7 @@ export function TeamStatsPanel({
   const traditional = useTeamStats(competition, season, "traditional")
   const opponents = useTeamStats(competition, season, "opponentsTraditional")
   const advanced = useTeamStats(competition, season, "advanced")
+  const opponentsAdvanced = useTeamStats(competition, season, "opponentsAdvanced")
 
   // The advanced computation parses every team's `team` JSON and runs the
   // possession math, so it is the one derivation worth memoizing here.
@@ -256,6 +305,12 @@ export function TeamStatsPanel({
       paceDelta: pace == null || averagePace == null ? null : pace - averagePace,
     }
   }, [traditional.data, opponents.data, advanced.data, clubCode])
+
+  const opponentApiStats = useMemo(
+    () =>
+      teamAdvancedApiStats(findTeamStatRow(opponentsAdvanced.data, clubCode)),
+    [opponentsAdvanced.data, clubCode]
+  )
 
   if (traditional.isError || opponents.isError || advanced.isError) {
     return (
@@ -326,6 +381,15 @@ export function TeamStatsPanel({
 
       <StatsSectionCard section={SHOOTING_SECTION}>
         <StatGroupList groups={resolveGroups(stats, SHOOTING_GROUPS)} />
+        <OpponentStatGroupList
+          title="Opponent shooting profile"
+          description="What opponents produce against this team, returned by the API."
+          stats={opponentApiStats}
+          definitions={SHOOTING_GROUPS}
+          isPending={opponentsAdvanced.isPending}
+          error={opponentsAdvanced.error}
+          onRetry={() => void opponentsAdvanced.refetch()}
+        />
       </StatsSectionCard>
 
       <div className="grid gap-4 xl:grid-cols-3">
@@ -333,8 +397,8 @@ export function TeamStatsPanel({
           title="Season arc"
           description="Game margin and calculated 3-game rolling margin."
         >
-          {/* This mounts only after the three team-stat queries above settle,
-              avoiding a fourth simultaneous API request on tab entry. */}
+          {/* This mounts only after the team-stat queries above settle,
+              avoiding another simultaneous API request on tab entry. */}
           <Suspense fallback={<Skeleton className="h-64 w-full rounded-lg" />}>
             <TeamSeasonArcChart
               competition={competition}
@@ -366,6 +430,15 @@ export function TeamStatsPanel({
 
       <StatsSectionCard section={POSSESSION_SECTION}>
         <StatGroupList groups={possessionGroupsWithLeftovers(stats)} />
+        <OpponentStatGroupList
+          title="Opponent possession profile"
+          description="How opponents handle the ball and rebound against this team."
+          stats={opponentApiStats}
+          definitions={POSSESSION_GROUPS}
+          isPending={opponentsAdvanced.isPending}
+          error={opponentsAdvanced.error}
+          onRetry={() => void opponentsAdvanced.refetch()}
+        />
       </StatsSectionCard>
     </div>
   )

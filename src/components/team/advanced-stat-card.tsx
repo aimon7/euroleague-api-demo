@@ -16,10 +16,12 @@ export function AdvancedStatCard({
   stat,
   emphasis = false,
   comparison,
+  context,
 }: {
   stat: AdvancedStat
   emphasis?: boolean
   comparison?: string
+  context?: string
 }) {
   const fromApi = stat.source === "api"
 
@@ -32,7 +34,7 @@ export function AdvancedStatCard({
           </span>
           <Tooltip>
             <TooltipTrigger
-              aria-label={`${stat.label} — source and formula`}
+              aria-label={`${context ? `${context} ` : ""}${stat.label} — source and formula`}
               className={cn(
                 badgeVariants({ variant: fromApi ? "secondary" : "outline" }),
                 "shrink-0 cursor-help"
