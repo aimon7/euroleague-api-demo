@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query"
+import { useMemo } from "react"
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import type {
   Club,
   ClubRosterMember,
@@ -16,10 +17,15 @@ import type {
   TeamStatsType,
   PlayerStatsMode,
   TeamStatsMode,
+  ShotEvent,
 } from "euroleague-api"
 
-import { getClient, seasonLabel } from "./euroleague"
+import { getClient, getLiveFeedClient, seasonLabel } from "./euroleague"
 import { keys } from "./keys"
+import { filterPlayerShots } from "./shots/filter"
+import { liveFeedGate } from "./shots/rate-gate"
+import type { ShotPoint } from "./shots/types"
+import { num } from "./mappers"
 import {
   buildTeamSeasonArc,
   scheduledGameInvolvesClub,
@@ -201,6 +207,149 @@ export function usePersonCareerStats(
       getClient(competition).people.getCareerStats({ personCode, phase }),
     enabled: personCode.length > 0,
   })
+}
+
+export interface PlayerSeasonShotsResult {
+  /** FG attempts for this player (FTs / non-FG already dropped). */
+  playerShots: ShotPoint[]
+  loadedGames: number
+  failedGames: number
+  /** Games still queued behind the shared live-feed rate gate. */
+  pendingGames: number
+  requestedGames: number
+}
+
+/**
+ * One paced retry that outlasts both the Cloudflare ban (~40s+, and it
+ * extends if hit while active) and the 60s cache TTL of occasionally
+ * CORS-poisoned cached responses. Retrying sooner re-triggers the ban.
+ */
+const SHOT_RETRY_DELAY_MS = 80_000
+
+type GameShotQueryResult = {
+  isSuccess: boolean
+  isError: boolean
+  data?: ShotEvent[]
+  error?: unknown
+}
+
+type CombinedGameShots = {
+  shots: ShotEvent[]
+  loadedGames: number
+  failedGames: number
+  pendingGames: number
+  requestedGames: number
+  firstError: unknown
+}
+
+function combineGameShotResults(results: GameShotQueryResult[]): CombinedGameShots {
+  let loadedGames = 0
+  let failedGames = 0
+  let firstError: unknown
+  const shots: ShotEvent[] = []
+  for (const result of results) {
+    if (result.isSuccess && result.data) {
+      loadedGames += 1
+      shots.push(...result.data)
+    } else if (result.isError) {
+      failedGames += 1
+      firstError ??= result.error
+    }
+  }
+  return {
+    shots,
+    loadedGames,
+    failedGames,
+    pendingGames: results.length - loadedGames - failedGames,
+    requestedGames: results.length,
+    firstError,
+  }
+}
+
+/**
+ * Shots for one player's games this season, one query per game so the chart
+ * fills progressively. All Points fetches funnel through `liveFeedGate`
+ * (live.euroleague.net allows ~30 req/min/IP; bursts get Cloudflare 1015
+ * bans that escalate, so pacing — not retrying — is the reliable strategy).
+ * Per-game caching means teammates reuse already-loaded feeds.
+ */
+export function usePlayerSeasonShots(
+  competition: Competition,
+  personCode: string,
+  season: number,
+) {
+  const queryClient = useQueryClient()
+  const seasonStats = usePersonSeasonStats(competition, personCode, season)
+  const gameCodes = useMemo(() => {
+    const codes = new Set<number>()
+    for (const entry of seasonStats.data?.games ?? []) {
+      const code = num(entry.game.gameCode)
+      if (code > 0) codes.add(code)
+    }
+    return [...codes].sort((a, b) => a - b)
+  }, [seasonStats.data])
+
+  const gamesReady = !seasonStats.isPending && !seasonStats.isError
+
+  const progress = useQueries({
+    queries: gameCodes.map((gameCode) => ({
+      queryKey: keys.gameShots(competition, season, gameCode),
+      queryFn: async ({ signal }: { signal: AbortSignal }): Promise<ShotEvent[]> => {
+        await liveFeedGate.acquire(signal)
+        return getLiveFeedClient(competition).shots.getGame({
+          season,
+          gameCode,
+          validate: false,
+        })
+      },
+      enabled: gamesReady,
+      staleTime: DAY,
+      retry: 1,
+      retryDelay: SHOT_RETRY_DELAY_MS,
+    })),
+    combine: combineGameShotResults,
+  })
+
+  const allGamesFailed =
+    gamesReady &&
+    progress.requestedGames > 0 &&
+    progress.failedGames === progress.requestedGames
+
+  // Shape the view here so ShotChart stays declarative (SPEC select pattern).
+  const data = useMemo((): PlayerSeasonShotsResult | undefined => {
+    if (!gamesReady) return undefined
+    return {
+      playerShots: filterPlayerShots(progress.shots, personCode),
+      loadedGames: progress.loadedGames,
+      failedGames: progress.failedGames,
+      pendingGames: progress.pendingGames,
+      requestedGames: progress.requestedGames,
+    }
+  }, [
+    gamesReady,
+    personCode,
+    progress.shots,
+    progress.loadedGames,
+    progress.failedGames,
+    progress.pendingGames,
+    progress.requestedGames,
+  ])
+
+  return {
+    data,
+    /** True until the game list is known — the chart has nothing to show yet. */
+    isPending: seasonStats.isPending,
+    isError: seasonStats.isError || allGamesFailed,
+    error: seasonStats.error ?? (allGamesFailed ? progress.firstError : undefined),
+    /** Refetch only what failed: season stats and/or errored game feeds. */
+    retry: async () => {
+      if (seasonStats.isError) await seasonStats.refetch()
+      await queryClient.refetchQueries({
+        queryKey: keys.gameShotsPrefix(competition, season),
+        predicate: (query) => query.state.status === "error",
+      })
+    },
+  }
 }
 
 // --- roster helpers ---------------------------------------------------------

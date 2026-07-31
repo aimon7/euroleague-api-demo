@@ -2,9 +2,8 @@ import {
   createContext,
   use,
   useCallback,
-  useEffect,
   useMemo,
-  useState,
+  useSyncExternalStore,
 } from "react"
 import { ScriptOnce } from "@tanstack/react-router"
 
@@ -43,23 +42,37 @@ function applyTheme(theme: Theme) {
   root.style.colorScheme = theme
 }
 
+const themeListeners = new Set<() => void>()
+
+function subscribeToTheme(onStoreChange: () => void) {
+  themeListeners.add(onStoreChange)
+  return () => {
+    themeListeners.delete(onStoreChange)
+  }
+}
+
 export function ThemeProvider({
   children,
   defaultTheme = "dark",
   storageKey = "theme",
 }: ThemeProviderProps) {
-  const [theme, setThemeState] = useState<Theme>(() =>
-    readStoredTheme(storageKey, defaultTheme)
+  // The stored theme is unknowable while rendering the server shell, so hydrate
+  // with the default and let React swap in the stored value after hydration.
+  // The blocking script below already paints the right theme in the meantime.
+  const theme = useSyncExternalStore(
+    subscribeToTheme,
+    useCallback(
+      () => readStoredTheme(storageKey, defaultTheme),
+      [storageKey, defaultTheme]
+    ),
+    useCallback(() => defaultTheme, [defaultTheme])
   )
-
-  useEffect(() => {
-    applyTheme(theme)
-  }, [theme])
 
   const setTheme = useCallback(
     (next: Theme) => {
       localStorage.setItem(storageKey, next)
-      setThemeState(next)
+      applyTheme(next)
+      for (const listener of themeListeners) listener()
     },
     [storageKey]
   )

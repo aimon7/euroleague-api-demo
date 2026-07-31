@@ -43,6 +43,12 @@ const PirTrend = lazy(() =>
   }))
 )
 
+const ShotChart = lazy(() =>
+  import("@/components/player/shot-chart").then((module) => ({
+    default: module.ShotChart,
+  }))
+)
+
 export const Route = createFileRoute("/player/$personCode")({
   validateSearch: playerSearchSchema,
   component: PlayerRoute,
@@ -50,7 +56,8 @@ export const Route = createFileRoute("/player/$personCode")({
 
 function PlayerRoute() {
   const { personCode } = Route.useParams()
-  const { competition, season, club: clubFromSearch } = Route.useSearch()
+  const search = Route.useSearch()
+  const { competition, season, club: clubFromSearch, shotView, shotClass } = search
   const profile = usePersonProfile(competition, personCode)
   const registration = usePersonSeasonRegistration(competition, personCode, season, {
     enabled: clubFromSearch == null,
@@ -133,6 +140,17 @@ function PlayerRoute() {
               season={season}
             />
           </SectionCard>
+
+          <ChartSection section={SECTIONS.shotChart}>
+            <ShotChart
+              competition={competition}
+              personCode={personCode}
+              season={season}
+              club={clubCode}
+              shotView={shotView}
+              shotClass={shotClass}
+            />
+          </ChartSection>
 
           <ChartSection section={SECTIONS.efficiencyTrend}>
             <GameTrend

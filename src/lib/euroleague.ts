@@ -37,6 +37,24 @@ export function getClient(competition: Competition): EuroleagueClient {
   return client
 }
 
+// Points-feed client with SDK retries off: a 429 there means the Cloudflare
+// rate-limit ban is active, and immediate retries only extend the ban. The
+// paced TanStack-level retry (see usePlayerSeasonShots) recovers instead.
+const liveFeedClients = new Map<Competition, EuroleagueClient>()
+
+export function getLiveFeedClient(competition: Competition): EuroleagueClient {
+  let client = liveFeedClients.get(competition)
+  if (!client) {
+    client = new EuroleagueClient({
+      competition,
+      retry: { retries: 0 },
+      fetch: browserFetch,
+    })
+    liveFeedClients.set(competition, client)
+  }
+  return client
+}
+
 export const COMPETITIONS = ["euroleague", "eurocup"] as const
 
 export const COMPETITION_LABELS: Record<Competition, string> = {

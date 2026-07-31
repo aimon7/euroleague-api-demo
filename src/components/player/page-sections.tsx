@@ -3,6 +3,7 @@ import type { ReactNode } from "react"
 import {
   CalculatorIcon,
   ChartBarIcon,
+  CourtBasketballIcon,
   GaugeIcon,
   PlusMinusIcon,
   TrendUpIcon,
@@ -38,6 +39,14 @@ export const SECTIONS = {
       "Derived live in your browser from box-score totals — these aren't returned by the API.",
     icon: CalculatorIcon,
     accent: "text-violet-600 dark:text-violet-400",
+  },
+  shotChart: {
+    id: "shot-chart",
+    title: "Shot chart",
+    description:
+      "Season shot locations — frequency heatmap, FG%, points per shot, make/miss scatter, and zone volume.",
+    icon: CourtBasketballIcon,
+    accent: "text-cyan-600 dark:text-cyan-400",
   },
   efficiencyTrend: {
     id: "efficiency-trend",
