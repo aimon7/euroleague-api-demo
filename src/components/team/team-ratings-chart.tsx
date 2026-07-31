@@ -60,7 +60,7 @@ export function TeamRatingsChart({ stats }: { stats: AdvancedStat[] }) {
 
 function TeamRatingsChartBody({ data }: { data: RatingDatum[] }) {
   return (
-    <ChartContainer config={chartConfig} className="aspect-auto h-52 w-full">
+    <ChartContainer config={chartConfig} className="aspect-auto h-64 w-full">
       <TeamRatingsChartPlot data={data} />
     </ChartContainer>
   )

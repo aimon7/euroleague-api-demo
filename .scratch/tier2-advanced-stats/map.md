@@ -32,6 +32,7 @@ Reached when all six are live on their routes, gates green, and the catalog rows
 - [Player advanced: API vs computed](issues/02-player-advanced-api-vs-computed.md) — Shipped P-18 as a resilient six-metric comparison block with paired `From API` / `Calculated` values.
 - [Player misc: wins/losses cards](issues/03-player-misc-wins-losses-cards.md) — Shipped P-16 as responsive Games started, Wins, and Losses season-context cards from the existing misc payload.
 - [Player scoring shares](issues/04-player-scoring-shares.md) — Shipped P-17 as an API-backed points-mix donut with shot-selection and team-volume context.
+- [Team Four Factors matchup](issues/05-team-four-factors-radar.md) — Shipped T-09 as a zero-fetch grouped-bar comparison of team and opponent Four Factors with per-metric provenance.
 
 ## Not yet specified
 

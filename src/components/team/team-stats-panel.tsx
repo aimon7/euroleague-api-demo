@@ -34,6 +34,12 @@ const TeamSeasonArcChart = lazy(() =>
   }))
 )
 
+const TeamFourFactorsChart = lazy(() =>
+  import("./team-four-factors-chart").then((module) => ({
+    default: module.TeamFourFactorsChart,
+  }))
+)
+
 // Layout (chosen via prototype round 2, variant "Charts mid-page"): headline
 // ratings strip, shooting-profile section card, charts row, possession-battle
 // section card.
@@ -212,7 +218,11 @@ export function TeamStatsPanel({
 
   // The advanced computation parses every team's `team` JSON and runs the
   // possession math, so it is the one derivation worth memoizing here.
-  const derived = useMemo<{ stats: AdvancedStat[]; paceDelta: number | null } | null>(() => {
+  const derived = useMemo<{
+    stats: AdvancedStat[]
+    opponentStats: AdvancedStat[]
+    paceDelta: number | null
+  } | null>(() => {
     if (!traditional.data || !opponents.data || !advanced.data) {
       return null
     }
@@ -222,9 +232,11 @@ export function TeamStatsPanel({
     if (!teamRow || !oppRow) {
       return null
     }
+    const teamBox = boxFromTeamStatRow(teamRow)
+    const opponentBox = boxFromTeamStatRow(oppRow)
     const stats = teamAdvancedStats(
-      boxFromTeamStatRow(teamRow),
-      boxFromTeamStatRow(oppRow),
+      teamBox,
+      opponentBox,
       findTeamStatRow(advanced.data, clubCode)
     )
     const averagePace = leagueAveragePace(
@@ -240,6 +252,7 @@ export function TeamStatsPanel({
 
     return {
       stats,
+      opponentStats: teamAdvancedStats(opponentBox, teamBox),
       paceDelta: pace == null || averagePace == null ? null : pace - averagePace,
     }
   }, [traditional.data, opponents.data, advanced.data, clubCode])
@@ -292,7 +305,7 @@ export function TeamStatsPanel({
     )
   }
 
-  const { stats, paceDelta } = derived
+  const { stats, opponentStats, paceDelta } = derived
 
   return (
     <div className="space-y-4">
@@ -315,33 +328,40 @@ export function TeamStatsPanel({
         <StatGroupList groups={resolveGroups(stats, SHOOTING_GROUPS)} />
       </StatsSectionCard>
 
-      <div className="grid gap-4 xl:grid-cols-5">
-        <div className="xl:col-span-3">
-          <ChartCard
-            title="Season arc"
-            description="Game margin and calculated 3-game rolling margin."
-          >
-            {/* This mounts only after the three team-stat queries above settle,
-                avoiding a fourth simultaneous API request on tab entry. */}
-            <Suspense fallback={<Skeleton className="h-64 w-full rounded-lg" />}>
-              <TeamSeasonArcChart
-                competition={competition}
-                season={season}
-                clubCode={clubCode}
-              />
-            </Suspense>
-          </ChartCard>
-        </div>
-        <div className="xl:col-span-2">
-          <ChartCard
-            title="Efficiency ratings"
-            description="Points per 100 possessions — scored vs. allowed."
-          >
-            <Suspense fallback={<Skeleton className="h-52 w-full rounded-lg" />}>
-              <TeamRatingsChart stats={stats} />
-            </Suspense>
-          </ChartCard>
-        </div>
+      <div className="grid gap-4 xl:grid-cols-3">
+        <ChartCard
+          title="Season arc"
+          description="Game margin and calculated 3-game rolling margin."
+        >
+          {/* This mounts only after the three team-stat queries above settle,
+              avoiding a fourth simultaneous API request on tab entry. */}
+          <Suspense fallback={<Skeleton className="h-64 w-full rounded-lg" />}>
+            <TeamSeasonArcChart
+              competition={competition}
+              season={season}
+              clubCode={clubCode}
+            />
+          </Suspense>
+        </ChartCard>
+        <ChartCard
+          title="Four Factors matchup"
+          description="Shooting, ball security, rebounding, and free throws."
+        >
+          <Suspense fallback={<Skeleton className="h-64 w-full rounded-lg" />}>
+            <TeamFourFactorsChart
+              teamStats={stats}
+              opponentStats={opponentStats}
+            />
+          </Suspense>
+        </ChartCard>
+        <ChartCard
+          title="Efficiency ratings"
+          description="Points per 100 possessions — scored vs. allowed."
+        >
+          <Suspense fallback={<Skeleton className="h-64 w-full rounded-lg" />}>
+            <TeamRatingsChart stats={stats} />
+          </Suspense>
+        </ChartCard>
       </div>
 
       <StatsSectionCard section={POSSESSION_SECTION}>

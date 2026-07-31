@@ -264,12 +264,47 @@ function statTotals(games: number, scale: number) {
   }
 }
 
-function teamStats() {
-  return CLUBS.map((entry, index) => ({
-    teamRanking: index + 1,
-    team: clubRef(entry),
-    ...statTotals(FIXTURE_GAME_COUNT, 1 - index * 0.01),
-  }))
+function opponentStatTotals(games: number, scale: number) {
+  return {
+    ...statTotals(games, scale),
+    pointsScored: Math.round(78 * games * scale),
+    twoPointersMade: Math.round(18 * games * scale),
+    twoPointersAttempted: Math.round(35 * games * scale),
+    threePointersMade: Math.round(8 * games * scale),
+    threePointersAttempted: Math.round(24 * games * scale),
+    freeThrowsMade: Math.round(12 * games * scale),
+    freeThrowsAttempted: Math.round(16 * games * scale),
+    offensiveRebounds: Math.round(7 * games * scale),
+    defensiveRebounds: Math.round(22 * games * scale),
+    totalRebounds: Math.round(29 * games * scale),
+    turnovers: Math.round(13 * games * scale),
+  }
+}
+
+function teamStats(type: string) {
+  const normalizedType = type.toLowerCase()
+
+  return CLUBS.map((entry, index) => {
+    const scale = 1 - index * 0.01
+    const base = {
+      teamRanking: index + 1,
+      team: clubRef(entry),
+      ...(normalizedType === "opponentstraditional"
+        ? opponentStatTotals(FIXTURE_GAME_COUNT, scale)
+        : statTotals(FIXTURE_GAME_COUNT, scale)),
+    }
+
+    if (normalizedType === "advanced") {
+      return {
+        ...base,
+        effectiveFieldGoalPercentage: `${55 - index * 0.2}%`,
+        offensiveReboundsPercentage: `${28 + index * 0.2}%`,
+        freeThrowsRate: 0.4 - index * 0.005,
+      }
+    }
+
+    return base
+  })
 }
 
 function playerStats(type: string) {
@@ -361,7 +396,10 @@ const ROUTES: Array<{ pattern: RegExp; body: (match: RegExpMatchArray) => unknow
     pattern: /^\/v2\/(?:seasons\/[^/]+\/)?people\/([^/]+)$/,
     body: (m) => [registration(m[1], FIXTURE_CLUB_CODE)],
   },
-  { pattern: /^\/v3\/statistics\/teams\/[A-Za-z]+$/, body: teamStats },
+  {
+    pattern: /^\/v3\/statistics\/teams\/([A-Za-z]+)$/,
+    body: (m) => teamStats(m[1]),
+  },
   { pattern: /^\/v3\/statistics\/players\/([A-Za-z]+)$/, body: (m) => playerStats(m[1]) },
   { pattern: /^\/api\/Points$/, body: gameShots },
 ]

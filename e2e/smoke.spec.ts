@@ -26,6 +26,30 @@ const ROUTES: Array<{ path: string; name: string; ready: (page: Page) => Promise
     ready: async (page) => {
       await page.getByRole("heading", { name: FIXTURE_CLUB_NAME }).waitFor()
       await page.locator('a[href*="/player/"]').first().waitFor()
+      await page.getByRole("tab", { name: "Stats" }).click()
+      const fourFactors = page
+        .getByRole("heading", { name: "Four Factors matchup" })
+        .locator("..")
+        .locator("..")
+      await fourFactors.locator(".recharts-surface").waitFor()
+      await expect(
+        fourFactors.getByText(
+          "Opponent values are calculated from season totals."
+        )
+      ).toBeVisible()
+      const factorTable = fourFactors.getByRole("table", {
+        name: "Team and opponent Four Factors percentages",
+      })
+      await expect(
+        factorTable.getByRole("row", {
+          name: "eFG% 55.0% 50.8% From API",
+        })
+      ).toHaveCount(1)
+      await expect(
+        factorTable.getByRole("row", {
+          name: "TOV% 15.3% 18.1% Calculated",
+        })
+      ).toHaveCount(1)
     },
   },
   {

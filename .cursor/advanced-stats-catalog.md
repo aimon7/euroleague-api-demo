@@ -42,6 +42,7 @@ Pick-list for incremental slices on `/team/$clubCode` and `/player/$personCode`.
 | --- | --- | --- |
 | Pace (+ league-average delta), ORtg, DRtg, Net Rating (headline strip) | T-19 | Computed → [`team.ts`](../src/lib/advanced/team.ts) |
 | Four Factors (partial): eFG%, TOV%, OREB%, FT Rate | — | API + computed → [`team.ts`](../src/lib/advanced/team.ts) |
+| Four Factors matchup: team vs opponent season profile | T-09 | Existing team/opponent totals → [`team-four-factors-chart.tsx`](../src/components/team/team-four-factors-chart.tsx) |
 | Full advanced API field set: AST/TO, DREB%, TRB%, assists/turnovers ratio, 2P/3P rate, pts from 2P/3P/FT % | T-01 – T-08 | `teams.getStats({ type: "advanced" })` via `apiOrComputed` / `apiOnly` in [`team.ts`](../src/lib/advanced/team.ts) |
 | Stats tab layout: shooting profile + possession battle groups, mid-page charts | — | [`team-stats-panel.tsx`](../src/components/team/team-stats-panel.tsx) |
 | Season margin arc + 3-game rolling margin | — | `schedule.getSeason` → [`team-season-arc-chart.tsx`](../src/components/team/team-season-arc-chart.tsx) |
@@ -73,7 +74,7 @@ Still unused / not wired on routes (despite hooks or docs playground coverage):
 | T-06 | Two-point rate | Team | Stat | **shipped** | 1 | fetched | api | `twoPointRate` | `AdvancedStatCard` |
 | T-07 | Three-point rate | Team | Stat | **shipped** | 1 | fetched | api | `threePointRate` | `AdvancedStatCard` |
 | T-08 | Points from 2P / 3P / FT % | Team | Stat | **shipped** | 1 | fetched | api | `pointsFromTwoPointersPercentage`, … | Scoring-mix group in Stats tab |
-| T-09 | Four Factors radar | Team | Chart | open | 2 | fetched | both | Existing eFG%/TOV%/OREB%/FTr + T-01–T-08 as needed | Radar or grouped bar (Recharts) |
+| T-09 | Four Factors matchup | Team | Chart | **shipped** | 2 | zero | both | Existing eFG%/TOV%/OREB%/FTr + opponent traditional totals | Grouped horizontal bar (Recharts) |
 | T-10 | Per-game ORtg / DRtg trend | Team | Chart | open | 2 | new | computed | `boxscore.getSeasonStats` per game + possession estimate | Composed chart (mirror `team-season-arc-chart`) |
 | T-11 | Pace trend by round | Team | Chart | open | 2 | new | computed | `boxscore.getSeasonStats` | Line chart |
 | T-12 | Quarter scoring profile | Team | Chart | open | 3 | new | api | `boxscore.getQuarterScoresSeason` | Grouped bar by Q1–Q4 / OT |
@@ -273,6 +274,12 @@ All wired through `apiOnly` / `apiOrComputed` in [`team.ts`](../src/lib/advanced
 
 ## Detailed entries — charts
 
+### T-09 · Four Factors matchup — shipped
+
+Uses the existing team eFG%, TOV%, OREB%, and FT Rate values with an opponent profile calculated from `opponentsTraditional`. A grouped horizontal bar was chosen over a radar so all four percentage-scale values and the team/opponent contrast remain directly readable.
+
+**Files:** [`team-four-factors-chart.tsx`](../src/components/team/team-four-factors-chart.tsx), [`team-four-factors.ts`](../src/lib/team-four-factors.ts), [`team-stats-panel.tsx`](../src/components/team/team-stats-panel.tsx).
+
 ### P-05 · Plus-minus trend — shipped
 
 ```
@@ -357,6 +364,7 @@ Same structure with `stats.valuation` on Y axis.
 | IDs | Notes |
 | --- | --- |
 | T-01 – T-08 | Team advanced API surface |
+| T-09 | Team vs opponent Four Factors matchup |
 | T-19 | Team pace vs league average |
 | P-01 – P-07, P-15 – P-17 | Player quick metrics + misc cards + scoring profile |
 | P-18 | Player advanced API vs calculated comparisons |
@@ -371,7 +379,6 @@ All Tier-1 pick-list IDs are shipped.
 
 | ID | Effort driver |
 | --- | --- |
-| T-09 | Four Factors radar (data already on route) |
 | T-10, T-11, T-13 | Boxscore season aggregation |
 | T-14 | `opponentsAdvanced` |
 | T-18 | Traditional team counting cards |
@@ -443,6 +450,8 @@ flowchart TB
     teamAdv --> teamComputed
     teamOpp --> teamComputed
     teamComputed --> statsTab[Shooting + possession groups]
+    teamComputed --> fourFactors[Four Factors matchup]
+    teamOpp --> fourFactors
     sched --> seasonArc[Season margin chart]
     teamComputed --> ratingsChart[ORtg / DRtg chart]
   end
@@ -468,4 +477,4 @@ flowchart TB
 
 ---
 
-*Last updated: 2026-07-31 — P-17 scoring shares shipped as an API-backed scoring profile. All Tier-1 pick-list IDs, the shot-chart slice, T-19, P-16, P-17, and P-18 are shipped; remaining work is Tier 2+.*
+*Last updated: 2026-07-31 — T-09 shipped as a zero-fetch team/opponent Four Factors matchup. All Tier-1 pick-list IDs, the shot-chart slice, T-09, T-19, P-16, P-17, and P-18 are shipped; remaining work is Tier 2+.*
