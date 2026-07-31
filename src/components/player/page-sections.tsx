@@ -3,6 +3,7 @@ import type { ReactNode } from "react"
 import {
   CalculatorIcon,
   ChartBarIcon,
+  ChartDonutIcon,
   CourtBasketballIcon,
   GaugeIcon,
   PlusMinusIcon,
@@ -39,6 +40,14 @@ export const SECTIONS = {
       "Advanced API fields compared with metrics calculated live in your browser from box-score totals.",
     icon: CalculatorIcon,
     accent: "text-violet-600 dark:text-violet-400",
+  },
+  scoringProfile: {
+    id: "scoring-profile",
+    title: "Scoring profile",
+    description:
+      "API scoring distribution: points mix, 2P vs 3P shot selection, and share of team shooting volume.",
+    icon: ChartDonutIcon,
+    accent: "text-orange-600 dark:text-orange-400",
   },
   shotChart: {
     id: "shot-chart",

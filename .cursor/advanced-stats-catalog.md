@@ -28,6 +28,7 @@ Pick-list for incremental slices on `/team/$clubCode` and `/player/$personCode`.
 | Season averages (PTS, REB, AST, PIR, MIN, STL, BLK, TO, shooting %) | — | `people.getSeasonStats` → [`season-summary.tsx`](../src/components/player/season-summary.tsx) |
 | Season context: PIR/40, starter rate, +/- (avg + season), games started, W-L, double-doubles, triple-doubles | P-02, P-03, P-04, P-15, P-16 | `people` + `players.getStats({ type: "misc" })` → same file |
 | 15 computed advanced metrics, including six paired API comparisons (eFG%, TS%, OREB%, DREB%, FTr, AST/TO) | P-01, P-07, P-18 (+ Tier-A set) | `players.getStats({ type: "advanced" })` + [`player.ts`](../src/lib/advanced/player.ts) → [`advanced-stats.tsx`](../src/components/player/advanced-stats.tsx) (per club stint) |
+| Scoring profile: points-mix donut, 2P/3P shot selection, and team-volume shares | P-17 | `players.getStats({ type: "scoring" })` → [`scoring-shares.tsx`](../src/components/player/scoring-shares.tsx) |
 | Efficiency trend (TS% + 3-game rolling + shooting volume) | — | `people.getSeasonStats.games` → [`game-trend.tsx`](../src/components/player/game-trend.tsx) |
 | Plus-minus trend (+ 3-game rolling) | P-05 | [`plus-minus-trend.tsx`](../src/components/player/plus-minus-trend.tsx) |
 | PIR trend (+ 3-game rolling) | P-06 | [`pir-trend.tsx`](../src/components/player/pir-trend.tsx) |
@@ -52,7 +53,6 @@ Still unused / not wired on routes (despite hooks or docs playground coverage):
 
 | Gap | Notes |
 | --- | --- |
-| `players.getStats` `scoring` | P-17 |
 | `teams.getStats({ type: "opponentsAdvanced" })` | T-14 |
 | Team traditional counting cards (PPG etc.) | T-18 — traditional is fetched for formulas only |
 | Boxscore season feeds | T-10–T-13 |
@@ -100,7 +100,7 @@ Still unused / not wired on routes (despite hooks or docs playground coverage):
 | P-14 | AST/TO trend | Player | Chart | open | 2 | zero | computed | `assistances / turnovers` per game | Line chart |
 | P-15 | Double-doubles / triple-doubles | Player | Stat | **shipped** | 1 | new→fetched | api | `players.getStats({ type: "misc" })` | Season context cards |
 | P-16 | Games started / W-L (misc) | Player | Stat | **shipped** | 2 | fetched | api | `misc` → `gamesStarted`, `wins`, `losses` (GS already feeds starter rate) | Season context `StatCard` |
-| P-17 | Scoring shares (API) | Player | Chart | open | 2 | new | api | `players.getStats({ type: "scoring" })` | Donut / stacked bar |
+| P-17 | Scoring shares (API) | Player | Chart | **shipped** | 2 | new→fetched | api | `players.getStats({ type: "scoring" })` | Points-mix donut + supporting profile |
 | P-18 | Player advanced (API vs computed) | Player | Stat | **shipped** | 2 | new→fetched | both | `players.getStats({ type: "advanced" })` vs [`player.ts`](../src/lib/advanced/player.ts) | Dedicated side-by-side `From API` / `Calculated` cards |
 | P-19 | Shot chart | Player | Chart | **shipped** | 2 | new→fetched | api | Per-game `shots.getGame` + rate gate | [`shot-chart.tsx`](../src/components/player/shot-chart.tsx) |
 | P-20 | Shot zone aggregation | Player | Chart | **shipped** | 2 | new→fetched | api | Same feed; `shotView=zones` + zone list | Zones mode + [`zone-efficiency-list.tsx`](../src/components/player/zone-efficiency-list.tsx) |
@@ -221,7 +221,7 @@ All wired through `apiOnly` / `apiOrComputed` in [`team.ts`](../src/lib/advanced
 | --- | --- |
 | `misc` (DD / TD) | **shipped** (P-15) |
 | `misc` (wins / losses / gamesStarted cards) | **shipped** (P-16) |
-| `scoring` | open (P-17) |
+| `scoring` | **shipped** (P-17) |
 | `advanced` | **shipped** (P-18) |
 
 #### `misc` fields
@@ -234,7 +234,7 @@ All wired through `apiOnly` / `apiOrComputed` in [`team.ts`](../src/lib/advanced
 | `wins` | Wins | shipped |
 | `losses` | Losses | shipped |
 
-#### `scoring` fields (open — P-17)
+#### `scoring` fields — shipped (P-17)
 
 | Field | Label |
 | --- | --- |
@@ -285,6 +285,15 @@ Overlay: 3-game rolling average (player-game-series)
 ### P-06 · PIR trend — shipped
 
 Same structure with `stats.valuation` on Y axis.
+
+### P-17 · Scoring profile — shipped
+
+**SDK:** `players.getStats({ type: "scoring", mode: "Accumulated" })`; filter the league-wide payload with `findPlayerStatRow`.
+
+- Points-from-2P/3P/FT percentages form the lead donut because they are one clear composition.
+- 2P/3P rates form a segmented shot-selection bar.
+- 2PA/3PA/FTA and 2PM/3PM/FTM shares are shown as separate API values because each is a share of team volume, not parts of one whole.
+- Component: [`scoring-shares.tsx`](../src/components/player/scoring-shares.tsx); normalization: [`player-scoring-shares.ts`](../src/lib/player-scoring-shares.ts).
 
 ### P-19 / P-20 · Shot chart — shipped (v1)
 
@@ -349,7 +358,7 @@ Same structure with `stats.valuation` on Y axis.
 | --- | --- |
 | T-01 – T-08 | Team advanced API surface |
 | T-19 | Team pace vs league average |
-| P-01 – P-07, P-15, P-16 | Player quick metrics + misc season-context cards |
+| P-01 – P-07, P-15 – P-17 | Player quick metrics + misc cards + scoring profile |
 | P-18 | Player advanced API vs calculated comparisons |
 | P-05, P-06 | +/- and PIR trend charts |
 | P-19, P-20 | Shot chart v1 + zones |
@@ -362,7 +371,6 @@ All Tier-1 pick-list IDs are shipped.
 
 | ID | Effort driver |
 | --- | --- |
-| P-17 | Extend `players.getStats` with scoring shares |
 | T-09 | Four Factors radar (data already on route) |
 | T-10, T-11, T-13 | Boxscore season aggregation |
 | T-14 | `opponentsAdvanced` |
@@ -410,12 +418,14 @@ flowchart TB
     people["people.getSeasonStats"]
     teamCtx["teams.getStats traditional + opponentsTraditional"]
     misc["players.getStats misc"]
+    scoring["players.getStats scoring"]
     shots["shots.getGame × N games · rate gate"]
     people --> seasonSummary[Season averages + context]
     misc --> seasonSummary
     people --> advancedPlayer[Advanced stats computed]
     playerAdv["players.getStats advanced"] --> advancedCompare["API vs calculated comparison"]
     advancedPlayer --> advancedCompare
+    scoring --> scoringProfile["Scoring profile"]
     teamCtx --> advancedPlayer
     people --> gameTrend[TS% trend]
     people --> pmTrend["+/- trend"]
@@ -438,7 +448,6 @@ flowchart TB
   end
 
   subgraph stillOpen [Still open fetches]
-    playerScoring["players.getStats scoring"]
     oppAdv["teams.getStats opponentsAdvanced"]
     boxscore["boxscore.getSeasonStats / quarters"]
     games["games.getPointsBreakdown / comparison / scoreEvolution"]
@@ -459,4 +468,4 @@ flowchart TB
 
 ---
 
-*Last updated: 2026-07-31 — P-16 misc games-started and W-L cards shipped in season context. All Tier-1 pick-list IDs, the shot-chart slice, T-19, P-16, and P-18 are shipped; remaining work is Tier 2+.*
+*Last updated: 2026-07-31 — P-17 scoring shares shipped as an API-backed scoring profile. All Tier-1 pick-list IDs, the shot-chart slice, T-19, P-16, P-17, and P-18 are shipped; remaining work is Tier 2+.*

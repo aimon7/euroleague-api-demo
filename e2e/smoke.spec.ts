@@ -56,10 +56,24 @@ const ROUTES: Array<{ path: string; name: string; ready: (page: Page) => Promise
       await expect(
         page.getByText("Losses", { exact: true }).locator("..").getByText("2", { exact: true }),
       ).toBeVisible()
+      const scoringProfile = page.locator("#scoring-profile")
+      await expect(scoringProfile.getByText("From API", { exact: true })).toHaveCount(3)
+      await expect(scoringProfile.getByText("50.8%", { exact: true })).toBeVisible()
+      await expect(scoringProfile.getByText("63.7%", { exact: true })).toBeVisible()
+      await expect(scoringProfile.getByText("22.0%", { exact: true })).toBeVisible()
+      await scoringProfile.locator(".recharts-surface").waitFor()
+      const firstShotSelectionSegment = scoringProfile
+        .getByRole("img", { name: /2-point attempts 63\.7%/ })
+        .locator("span")
+        .first()
+      await expect(firstShotSelectionSegment).not.toHaveCSS(
+        "background-color",
+        "rgba(0, 0, 0, 0)",
+      )
       // Charts are lazy chunks, and the shot chart additionally waits on the
       // per-game shot feeds. Waiting for both proves those bundles mount
       // without errors, and keeps the screenshot evidence complete.
-      await page.locator(".recharts-surface").first().waitFor()
+      await page.locator("#efficiency-trend .recharts-surface").waitFor()
       await page.getByText(FIXTURE_SHOT_COUNT_LABEL).waitFor()
     },
   },

@@ -49,6 +49,12 @@ const ShotChart = lazy(() =>
   }))
 )
 
+const ScoringShares = lazy(() =>
+  import("@/components/player/scoring-shares").then((module) => ({
+    default: module.ScoringShares,
+  }))
+)
+
 export const Route = createFileRoute("/player/$personCode")({
   validateSearch: playerSearchSchema,
   component: PlayerRoute,
@@ -140,6 +146,14 @@ function PlayerRoute() {
               season={season}
             />
           </SectionCard>
+
+          <ChartSection section={SECTIONS.scoringProfile}>
+            <ScoringShares
+              competition={competition}
+              personCode={personCode}
+              season={season}
+            />
+          </ChartSection>
 
           <ChartSection section={SECTIONS.shotChart}>
             <ShotChart

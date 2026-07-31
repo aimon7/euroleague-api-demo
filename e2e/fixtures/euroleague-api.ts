@@ -310,6 +310,23 @@ function playerStats(type: string) {
       }
     }
 
+    if (normalizedType === "scoring") {
+      return {
+        ...base,
+        twoPointAttemptsShare: `${22 - index * 0.5}%`,
+        threePointAttemptsShare: `${16.1 - index * 0.4}%`,
+        freeThrowsAttemptsShare: `${19 - index * 0.3}%`,
+        twoPointersMadeShare: `${22.6 - index * 0.5}%`,
+        threePointersMadeShare: `${18.2 - index * 0.4}%`,
+        freeThrowsMadeShare: `${21.7 - index * 0.3}%`,
+        twoPointRate: `${63.7 - index * 0.5}%`,
+        threePointRate: `${36.3 + index * 0.5}%`,
+        pointsFromTwoPointersPercentage: `${50.8 - index * 0.5}%`,
+        pointsFromThreePointersPercentage: `${28.4 + index * 0.2}%`,
+        pointsFromFreeThrowsPercentage: `${20.8 + index * 0.3}%`,
+      }
+    }
+
     return base
   })
 }
