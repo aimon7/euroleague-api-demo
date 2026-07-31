@@ -15,9 +15,11 @@ import { cn } from "@/lib/utils"
 export function AdvancedStatCard({
   stat,
   emphasis = false,
+  comparison,
 }: {
   stat: AdvancedStat
   emphasis?: boolean
+  comparison?: string
 }) {
   const fromApi = stat.source === "api"
 
@@ -62,7 +64,16 @@ export function AdvancedStatCard({
         >
           {formatStat(stat)}
         </span>
-        {emphasis ? (
+        {comparison ? (
+          <span
+            className={cn(
+              badgeVariants({ variant: "secondary" }),
+              "w-fit font-mono tabular-nums"
+            )}
+          >
+            {comparison}
+          </span>
+        ) : emphasis ? (
           <span className="font-mono text-[0.625rem] text-muted-foreground">
             {stat.formula}
           </span>

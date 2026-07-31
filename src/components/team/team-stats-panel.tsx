@@ -2,11 +2,11 @@ import { lazy, Suspense, useMemo } from "react"
 import type { ReactNode } from "react"
 import { CrosshairIcon, HandGrabbingIcon } from "@phosphor-icons/react"
 import type { Icon } from "@phosphor-icons/react"
-import type { Competition, TeamStat } from "euroleague-api"
+import type { Competition } from "euroleague-api"
 
 import { useTeamStats } from "@/lib/hooks"
-import { boxFromTeamStatRow, parseClubRef } from "@/lib/mappers"
-import { teamAdvancedStats } from "@/lib/advanced"
+import { boxFromTeamStatRow, findTeamStatRow, parseClubRef } from "@/lib/mappers"
+import { leagueAveragePace, teamAdvancedStats } from "@/lib/advanced"
 import type { AdvancedStat } from "@/lib/advanced"
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -85,6 +85,11 @@ function pickStats(stats: AdvancedStat[], keys: readonly string[]): AdvancedStat
     if (stat) picked.push(stat)
   }
   return picked
+}
+
+function paceDeltaLabel(delta: number): string {
+  const rounded = Math.abs(delta) < 0.05 ? 0 : delta
+  return `${rounded >= 0 ? "+" : ""}${rounded.toFixed(1)} vs lg avg`
 }
 
 function resolveGroups(
@@ -207,24 +212,36 @@ export function TeamStatsPanel({
 
   // The advanced computation parses every team's `team` JSON and runs the
   // possession math, so it is the one derivation worth memoizing here.
-  const stats = useMemo<AdvancedStat[] | null>(() => {
+  const derived = useMemo<{ stats: AdvancedStat[]; paceDelta: number | null } | null>(() => {
     if (!traditional.data || !opponents.data || !advanced.data) {
       return null
     }
-    const findRow = (rows: TeamStat[]) =>
-      rows.find((row) => parseClubRef(row.team)?.code === clubCode)
 
-    const teamRow = findRow(traditional.data)
-    const oppRow = findRow(opponents.data)
+    const teamRow = findTeamStatRow(traditional.data, clubCode)
+    const oppRow = findTeamStatRow(opponents.data, clubCode)
     if (!teamRow || !oppRow) {
       return null
     }
-    const advancedRow = findRow(advanced.data)
-    return teamAdvancedStats(
+    const stats = teamAdvancedStats(
       boxFromTeamStatRow(teamRow),
       boxFromTeamStatRow(oppRow),
-      advancedRow
+      findTeamStatRow(advanced.data, clubCode)
     )
+    const averagePace = leagueAveragePace(
+      traditional.data.flatMap((row) => {
+        const code = parseClubRef(row.team)?.code
+        const opponentRow = code ? findTeamStatRow(opponents.data, code) : undefined
+        return opponentRow
+          ? [{ team: boxFromTeamStatRow(row), opponent: boxFromTeamStatRow(opponentRow) }]
+          : []
+      })
+    )
+    const pace = stats.find((stat) => stat.key === "pace")?.value
+
+    return {
+      stats,
+      paceDelta: pace == null || averagePace == null ? null : pace - averagePace,
+    }
   }, [traditional.data, opponents.data, advanced.data, clubCode])
 
   if (traditional.isError || opponents.isError || advanced.isError) {
@@ -267,7 +284,7 @@ export function TeamStatsPanel({
     )
   }
 
-  if (!stats) {
+  if (!derived) {
     return (
       <p className="py-10 text-sm text-muted-foreground">
         No team stats are available for this club this season.
@@ -275,11 +292,22 @@ export function TeamStatsPanel({
     )
   }
 
+  const { stats, paceDelta } = derived
+
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {pickStats(stats, HEADLINE_KEYS).map((stat) => (
-          <AdvancedStatCard key={stat.key} stat={stat} emphasis />
+          <AdvancedStatCard
+            key={stat.key}
+            stat={stat}
+            emphasis
+            comparison={
+              stat.key === "pace" && paceDelta != null
+                ? paceDeltaLabel(paceDelta)
+                : undefined
+            }
+          />
         ))}
       </div>
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { BoxTotals } from "../mappers"
 import * as f from "./formulas"
 import { playerAdvancedStats } from "./player"
-import { teamAdvancedStats } from "./team"
+import { leagueAveragePace, teamAdvancedStats } from "./team"
 
 const player: BoxTotals = {
   gamesPlayed: 10,
@@ -102,6 +102,20 @@ describe("team ratings", () => {
     expect(f.teamOffensiveReboundPct(team, opp)).toBeCloseTo(29.268, 2)
     expect(f.teamFreeThrowRate(team)).toBeCloseTo(0.2, 3)
     expect(f.assistToTurnoverRatio(team)).toBeCloseTo(1.5, 2)
+  })
+
+  it("averages pace across teams with accumulated playing time", () => {
+    const slowerTeam = { ...team, minutes: team.minutes * 2 }
+
+    expect(
+      leagueAveragePace([
+        { team, opponent: opp },
+        { team: slowerTeam, opponent: opp },
+      ])
+    ).toBeCloseTo(139.245, 2)
+    expect(
+      leagueAveragePace([{ team: { ...team, minutes: 0 }, opponent: opp }])
+    ).toBeNull()
   })
 })
 

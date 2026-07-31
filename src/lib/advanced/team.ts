@@ -6,6 +6,22 @@ import type {AdvancedStat, StatFormat} from "./types";
 
 type ApiRow = Record<string, unknown> | undefined
 
+export interface TeamPacePair {
+  team: BoxTotals
+  opponent: BoxTotals
+}
+
+/** Mean pace for teams with meaningful accumulated playing time. */
+export function leagueAveragePace(pairs: readonly TeamPacePair[]): number | null {
+  const paces: number[] = []
+  for (const { team, opponent } of pairs) {
+    if (team.minutes > 0) paces.push(f.pace(team, opponent))
+  }
+
+  if (paces.length === 0) return null
+  return paces.reduce((sum, value) => sum + value, 0) / paces.length
+}
+
 /**
  * Tier-A advanced stats for a team. The EuroLeague API already returns several
  * of these in its `type: "advanced"` payload, so we prefer the API value (and

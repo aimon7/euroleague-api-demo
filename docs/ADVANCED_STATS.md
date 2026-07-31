@@ -85,6 +85,7 @@ All player metrics are **`Calculated`** unless explicitly stated otherwise.
 | --- | --- | --- |
 | Possessions (Poss) | `0.5 * ((FGA - OREB + TOV + 0.44*FTA) + (OppFGA - OppOREB + OppTOV + 0.44*OppFTA))` | Calculated |
 | Pace | `40 * Poss / (TmMP/5)` | Calculated |
+| Pace vs league average | `Team pace - mean(all team paces)` | Calculated |
 | Offensive Rating (ORtg) | `100 * PTS / Poss` | Calculated |
 | Defensive Rating (DRtg) | `100 * OppPTS / OppPoss` | Calculated |
 | Net Rating | `ORtg - DRtg` | Calculated |
@@ -93,6 +94,7 @@ All player metrics are **`Calculated`** unless explicitly stated otherwise.
 
 - **Possessions** — A symmetric estimate that averages the team's and opponents' possession counts. Inputs: `FGA`, `OREB`, `TOV`, `FTA` and their `Opp*` counterparts. Reference: [Basketball-Reference ratings](https://www.basketball-reference.com/about/ratings.html).
 - **Pace** — Possessions per 40 minutes of play (EuroLeague game length). Inputs: `Poss`, `TmMP`. Reference: [Basketball-Reference ratings](https://www.basketball-reference.com/about/ratings.html).
+- **Pace vs league average** — The team's pace minus the unweighted mean pace of teams with accumulated playing time in the same league payload. A positive value means faster than the league average; a negative value means slower. It reuses the traditional and opponent-traditional rows already loaded by the team Stats tab.
 - **Offensive Rating (ORtg)** — Points scored per 100 possessions. Inputs: `PTS`, `Poss`. Reference: [Basketball-Reference ratings](https://www.basketball-reference.com/about/ratings.html).
 - **Defensive Rating (DRtg)** — Points allowed per 100 opponent possessions. Inputs: `OppPTS`, `OppPoss`. Reference: [Basketball-Reference ratings](https://www.basketball-reference.com/about/ratings.html).
 - **Net Rating** — Point differential per 100 possessions. Inputs: `ORtg`, `DRtg`. Reference: [Basketball-Reference ratings](https://www.basketball-reference.com/about/ratings.html).
