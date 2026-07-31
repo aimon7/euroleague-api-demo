@@ -28,7 +28,7 @@ export const SECTIONS = {
     id: "season-averages",
     title: "Season averages",
     description:
-      "Per-game production, shooting splits, and season context (PIR/40, starter rate, plus-minus, double-doubles) from people.getSeasonStats and players.getStats misc.",
+      "Per-game production, shooting splits, and season context (PIR/40, starts, W-L, plus-minus, DD/TD) from people.getSeasonStats and players.getStats misc.",
     icon: ChartBarIcon,
     accent: "text-sky-600 dark:text-sky-400",
   },

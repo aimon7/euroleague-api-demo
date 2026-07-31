@@ -45,6 +45,17 @@ const ROUTES: Array<{ path: string; name: string; ready: (page: Page) => Promise
       await expect(comparison.getByText("From API", { exact: true })).toHaveCount(6)
       await expect(comparison.getByText("Calculated", { exact: true })).toHaveCount(6)
       await expect(page.getByText("Usage %", { exact: true })).toBeVisible()
+      await expect(
+        page.getByText("Games started", { exact: true }).locator("..").getByText("6", {
+          exact: true,
+        }),
+      ).toBeVisible()
+      await expect(
+        page.getByText("Wins", { exact: true }).locator("..").getByText("4", { exact: true }),
+      ).toBeVisible()
+      await expect(
+        page.getByText("Losses", { exact: true }).locator("..").getByText("2", { exact: true }),
+      ).toBeVisible()
       // Charts are lazy chunks, and the shot chart additionally waits on the
       // per-game shot feeds. Waiting for both proves those bundles mount
       // without errors, and keeps the screenshot evidence complete.

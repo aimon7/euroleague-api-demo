@@ -30,6 +30,7 @@ Reached when all six are live on their routes, gates green, and the catalog rows
 
 - [Team pace vs league average](issues/01-team-pace-vs-league-average.md) — Shipped T-19 as a zero-fetch, signed one-decimal chip on the existing Pace headline card; no rank.
 - [Player advanced: API vs computed](issues/02-player-advanced-api-vs-computed.md) — Shipped P-18 as a resilient six-metric comparison block with paired `From API` / `Calculated` values.
+- [Player misc: wins/losses cards](issues/03-player-misc-wins-losses-cards.md) — Shipped P-16 as responsive Games started, Wins, and Losses season-context cards from the existing misc payload.
 
 ## Not yet specified
 

@@ -26,7 +26,7 @@ Pick-list for incremental slices on `/team/$clubCode` and `/player/$personCode`.
 | What | Catalog IDs | SDK / code |
 | --- | --- | --- |
 | Season averages (PTS, REB, AST, PIR, MIN, STL, BLK, TO, shooting %) | — | `people.getSeasonStats` → [`season-summary.tsx`](../src/components/player/season-summary.tsx) |
-| Season context: PIR/40, starter rate, +/- (avg + season), double-doubles, triple-doubles | P-02, P-03, P-04, P-15 | `people` + `players.getStats({ type: "misc" })` → same file |
+| Season context: PIR/40, starter rate, +/- (avg + season), games started, W-L, double-doubles, triple-doubles | P-02, P-03, P-04, P-15, P-16 | `people` + `players.getStats({ type: "misc" })` → same file |
 | 15 computed advanced metrics, including six paired API comparisons (eFG%, TS%, OREB%, DREB%, FTr, AST/TO) | P-01, P-07, P-18 (+ Tier-A set) | `players.getStats({ type: "advanced" })` + [`player.ts`](../src/lib/advanced/player.ts) → [`advanced-stats.tsx`](../src/components/player/advanced-stats.tsx) (per club stint) |
 | Efficiency trend (TS% + 3-game rolling + shooting volume) | — | `people.getSeasonStats.games` → [`game-trend.tsx`](../src/components/player/game-trend.tsx) |
 | Plus-minus trend (+ 3-game rolling) | P-05 | [`plus-minus-trend.tsx`](../src/components/player/plus-minus-trend.tsx) |
@@ -52,12 +52,12 @@ Still unused / not wired on routes (despite hooks or docs playground coverage):
 
 | Gap | Notes |
 | --- | --- |
-| `players.getStats` `scoring` / full `misc` (wins, losses, gamesStarted as cards) | `misc` is used only for DD/TD; P-16–P-17 still open |
+| `players.getStats` `scoring` | P-17 |
 | `teams.getStats({ type: "opponentsAdvanced" })` | T-14 |
 | Team traditional counting cards (PPG etc.) | T-18 — traditional is fetched for formulas only |
 | Boxscore season feeds | T-10–T-13 |
 | Game-level feeds (`getPointsBreakdown`, `getComparison`, `getScoreEvolution`) | T-15–T-17 |
-| Player charts still open | P-10, P-13, P-14, P-21; counting UI P-08–P-12, P-16 |
+| Player charts still open | P-10, P-13, P-14, P-21; counting UI P-08–P-12 |
 
 ---
 
@@ -99,7 +99,7 @@ Still unused / not wired on routes (despite hooks or docs playground coverage):
 | P-13 | Game Score trend | Player | Chart | open | 2 | zero | computed | Hollinger per game from `people.games[].stats` | Line chart |
 | P-14 | AST/TO trend | Player | Chart | open | 2 | zero | computed | `assistances / turnovers` per game | Line chart |
 | P-15 | Double-doubles / triple-doubles | Player | Stat | **shipped** | 1 | new→fetched | api | `players.getStats({ type: "misc" })` | Season context cards |
-| P-16 | Games started / W-L (misc) | Player | Stat | open | 2 | fetched | api | `misc` → `gamesStarted`, `wins`, `losses` (GS already feeds starter rate) | Stat cards |
+| P-16 | Games started / W-L (misc) | Player | Stat | **shipped** | 2 | fetched | api | `misc` → `gamesStarted`, `wins`, `losses` (GS already feeds starter rate) | Season context `StatCard` |
 | P-17 | Scoring shares (API) | Player | Chart | open | 2 | new | api | `players.getStats({ type: "scoring" })` | Donut / stacked bar |
 | P-18 | Player advanced (API vs computed) | Player | Stat | **shipped** | 2 | new→fetched | both | `players.getStats({ type: "advanced" })` vs [`player.ts`](../src/lib/advanced/player.ts) | Dedicated side-by-side `From API` / `Calculated` cards |
 | P-19 | Shot chart | Player | Chart | **shipped** | 2 | new→fetched | api | Per-game `shots.getGame` + rate gate | [`shot-chart.tsx`](../src/components/player/shot-chart.tsx) |
@@ -220,7 +220,7 @@ All wired through `apiOnly` / `apiOrComputed` in [`team.ts`](../src/lib/advanced
 | Type | Status |
 | --- | --- |
 | `misc` (DD / TD) | **shipped** (P-15) |
-| `misc` (wins / losses / gamesStarted cards) | open (P-16) |
+| `misc` (wins / losses / gamesStarted cards) | **shipped** (P-16) |
 | `scoring` | open (P-17) |
 | `advanced` | **shipped** (P-18) |
 
@@ -230,9 +230,9 @@ All wired through `apiOnly` / `apiOrComputed` in [`team.ts`](../src/lib/advanced
 | --- | --- | --- |
 | `doubleDoubles` | Double-doubles | shipped |
 | `tripleDoubles` | Triple-doubles | shipped |
-| `gamesStarted` | Games started | used for starter rate only |
-| `wins` | Wins | open |
-| `losses` | Losses | open |
+| `gamesStarted` | Games started | shipped |
+| `wins` | Wins | shipped |
+| `losses` | Losses | shipped |
 
 #### `scoring` fields (open — P-17)
 
@@ -349,7 +349,7 @@ Same structure with `stats.valuation` on Y axis.
 | --- | --- |
 | T-01 – T-08 | Team advanced API surface |
 | T-19 | Team pace vs league average |
-| P-01 – P-07, P-15 | Player quick metrics + misc DD/TD |
+| P-01 – P-07, P-15, P-16 | Player quick metrics + misc season-context cards |
 | P-18 | Player advanced API vs calculated comparisons |
 | P-05, P-06 | +/- and PIR trend charts |
 | P-19, P-20 | Shot chart v1 + zones |
@@ -362,7 +362,7 @@ All Tier-1 pick-list IDs are shipped.
 
 | ID | Effort driver |
 | --- | --- |
-| P-16 – P-17 | Finish / extend `players.getStats` (misc W-L, scoring) |
+| P-17 | Extend `players.getStats` with scoring shares |
 | T-09 | Four Factors radar (data already on route) |
 | T-10, T-11, T-13 | Boxscore season aggregation |
 | T-14 | `opponentsAdvanced` |
@@ -459,4 +459,4 @@ flowchart TB
 
 ---
 
-*Last updated: 2026-07-31 — P-18 player advanced comparisons shipped as a dedicated six-metric `From API` / `Calculated` block. All Tier-1 pick-list IDs, the shot-chart slice, T-19, and P-18 are shipped; remaining work is Tier 2+.*
+*Last updated: 2026-07-31 — P-16 misc games-started and W-L cards shipped in season context. All Tier-1 pick-list IDs, the shot-chart slice, T-19, P-16, and P-18 are shipped; remaining work is Tier 2+.*

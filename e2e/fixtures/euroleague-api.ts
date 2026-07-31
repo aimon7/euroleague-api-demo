@@ -272,25 +272,46 @@ function teamStats() {
   }))
 }
 
-function playerStats() {
-  return ROSTER_PLAYERS.map((player, index) => ({
-    playerRanking: index + 1,
-    player: {
-      code: playerCode(index),
-      name: player.name,
-      team: clubRef(CLUBS[0]),
-      images: { crest: null, headshot: null, action: null },
-    },
-    doubleDoubles: index % 4,
-    tripleDoubles: index % 7 === 0 ? 1 : 0,
-    effectiveFieldGoalPercentage: `${55 - index}%`,
-    trueShootingPercentage: `${60 - index}%`,
-    offensiveReboundsPercentage: `${8 + index}%`,
-    defensiveReboundsPercentage: `${18 + index}%`,
-    freeThrowsRate: `${40 - index}%`,
-    assistsToTurnoversRatio: 1.5 - index * 0.05,
-    ...statTotals(FIXTURE_GAME_COUNT, 0.2 - index * 0.01),
-  }))
+function playerStats(type: string) {
+  const normalizedType = type.toLowerCase()
+
+  return ROSTER_PLAYERS.map((player, index) => {
+    const base = {
+      playerRanking: index + 1,
+      player: {
+        code: playerCode(index),
+        name: player.name,
+        team: clubRef(CLUBS[0]),
+        images: { crest: null, headshot: null, action: null },
+      },
+      ...statTotals(FIXTURE_GAME_COUNT, 0.2 - index * 0.01),
+    }
+
+    if (normalizedType === "misc") {
+      return {
+        ...base,
+        gamesStarted: Math.max(FIXTURE_GAME_COUNT - index, 0),
+        wins: Math.max(4 - index, 0),
+        losses: Math.min(2 + index, FIXTURE_GAME_COUNT),
+        doubleDoubles: index % 4,
+        tripleDoubles: index % 7 === 0 ? 1 : 0,
+      }
+    }
+
+    if (normalizedType === "advanced") {
+      return {
+        ...base,
+        effectiveFieldGoalPercentage: `${55 - index}%`,
+        trueShootingPercentage: `${60 - index}%`,
+        offensiveReboundsPercentage: `${8 + index}%`,
+        defensiveReboundsPercentage: `${18 + index}%`,
+        freeThrowsRate: `${40 - index}%`,
+        assistsToTurnoversRatio: 1.5 - index * 0.05,
+      }
+    }
+
+    return base
+  })
 }
 
 const SHOTS_PER_GAME = 20
@@ -324,7 +345,7 @@ const ROUTES: Array<{ pattern: RegExp; body: (match: RegExpMatchArray) => unknow
     body: (m) => [registration(m[1], FIXTURE_CLUB_CODE)],
   },
   { pattern: /^\/v3\/statistics\/teams\/[A-Za-z]+$/, body: teamStats },
-  { pattern: /^\/v3\/statistics\/players\/[A-Za-z]+$/, body: playerStats },
+  { pattern: /^\/v3\/statistics\/players\/([A-Za-z]+)$/, body: (m) => playerStats(m[1]) },
   { pattern: /^\/api\/Points$/, body: gameShots },
 ]
 

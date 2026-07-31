@@ -25,7 +25,8 @@ interface Metric {
 }
 
 const GRID = "grid grid-cols-2 gap-3 sm:grid-cols-4"
-const CONTEXT_GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+const CONTEXT_GRID = "grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8"
+const MISC_METRIC_KEYS = new Set(["games-started", "wins", "losses", "dd", "td"])
 
 function perGameMetrics(line: StatLine): Metric[] {
   return [
@@ -77,10 +78,21 @@ function signedInteger(value: unknown): string {
   return String(n)
 }
 
+function apiCount(value: unknown): Pick<Metric, "value" | "hint"> {
+  if (value == null || value === "") return { value: "—" }
+  return { value: String(num(value)), hint: "From API" }
+}
+
 function contextMetrics(
   accumulated: AccumulatedLine,
   averagePerGame: StatLine,
-  misc: { doubleDoubles: unknown; tripleDoubles: unknown } | null,
+  misc: {
+    gamesStarted: unknown
+    wins: unknown
+    losses: unknown
+    doubleDoubles: unknown
+    tripleDoubles: unknown
+  } | null,
 ): Metric[] {
   const timePlayed = num(accumulated.timePlayed)
   const gamesPlayed = num(accumulated.gamesPlayed)
@@ -107,16 +119,29 @@ function contextMetrics(
       hint: `Season ${signedInteger(accumulated.plusMinus)} · From API`,
     },
     {
+      key: "games-started",
+      label: "Games started",
+      ...apiCount(misc?.gamesStarted),
+    },
+    {
+      key: "wins",
+      label: "Wins",
+      ...apiCount(misc?.wins),
+    },
+    {
+      key: "losses",
+      label: "Losses",
+      ...apiCount(misc?.losses),
+    },
+    {
       key: "dd",
       label: "Double-doubles",
-      value: misc ? String(num(misc.doubleDoubles)) : "—",
-      hint: misc ? "From API" : undefined,
+      ...apiCount(misc?.doubleDoubles),
     },
     {
       key: "td",
       label: "Triple-doubles",
-      value: misc ? String(num(misc.tripleDoubles)) : "—",
-      hint: misc ? "From API" : undefined,
+      ...apiCount(misc?.tripleDoubles),
     },
   ]
 }
@@ -136,7 +161,7 @@ export function SeasonSummary({ competition, personCode, season }: Props) {
           ))}
         </div>
         <div className={CONTEXT_GRID}>
-          {Array.from({ length: 5 }).map((_, i) => (
+          {Array.from({ length: 8 }).map((_, i) => (
             <Skeleton key={i} className="h-[72px] w-full rounded-lg" />
           ))}
         </div>
@@ -165,6 +190,9 @@ export function SeasonSummary({ competition, personCode, season }: Props) {
     data.averagePerGame,
     miscRow
       ? {
+          gamesStarted: miscRow.gamesStarted,
+          wins: miscRow.wins,
+          losses: miscRow.losses,
           doubleDoubles: miscRow.doubleDoubles,
           tripleDoubles: miscRow.tripleDoubles,
         }
@@ -211,7 +239,11 @@ export function SeasonSummary({ competition, personCode, season }: Props) {
               <StatCard
                 key={metric.key}
                 label={metric.label}
-                value={miscStats.isPending && (metric.key === "dd" || metric.key === "td") ? "…" : metric.value}
+                value={
+                  miscStats.isPending && MISC_METRIC_KEYS.has(metric.key)
+                    ? "…"
+                    : metric.value
+                }
                 hint={metric.hint}
               />
             ))}
