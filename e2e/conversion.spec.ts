@@ -142,8 +142,11 @@ test("conversion: docs quick start includes browserFetch", async ({ page }) => {
   await mockEuroleagueApi(page)
   await page.goto("/docs", { waitUntil: "load" })
 
-  await expect(page.getByText("Quick start")).toBeVisible()
-  await expect(page.getByText("function browserFetch(").first()).toBeVisible()
+  const quickStart = page.getByRole("region", { name: "Quick start" })
+
+  await expect(quickStart).toBeVisible()
+  await expect(quickStart.getByText("function browserFetch(")).toBeVisible()
+  await expect(quickStart.getByText("client.players.getStats")).toBeVisible()
 })
 
 test("conversion: page meta description present", async ({ page }) => {

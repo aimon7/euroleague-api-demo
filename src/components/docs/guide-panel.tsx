@@ -96,9 +96,9 @@ export function GuidePanel({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card role="region" aria-labelledby="guide-quick-start-title">
         <CardHeader>
-          <CardTitle>Quick start</CardTitle>
+          <CardTitle id="guide-quick-start-title">Quick start</CardTitle>
         </CardHeader>
         <CardContent>
           <CodeSnippet code={QUICK_START_SNIPPET} />
