@@ -5,16 +5,20 @@ import { PlaygroundPanel } from "@/components/docs/playground-panel"
 import { ReferencePanel } from "@/components/docs/reference-panel"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { DocsSearch } from "@/lib/docs-search"
-import {
-  buildDocsSearch,
-  docsSearchSchema,
-  docsTab,
-} from "@/lib/docs-search"
+import { buildDocsSearch, docsSearchSchema, docsTab } from "@/lib/docs-search"
 import { useAppSearch } from "@/lib/search"
+import { buildPageHead } from "@/lib/site-meta"
 import type { ResourceName } from "@/lib/docs/types"
 
 export const Route = createFileRoute("/docs")({
   validateSearch: docsSearchSchema,
+  head: () =>
+    buildPageHead({
+      title: "SDK docs",
+      description:
+        "Install guide, task recipes, method reference, and live playground for every euroleague-api resource.",
+      path: "docs",
+    }),
   component: DocsRoute,
 })
 
@@ -29,7 +33,8 @@ function DocsRoute() {
         buildDocsSearch({
           competition: prev.competition,
           season: prev.season,
-          tab: value === "reference" || value === "playground" ? value : "guide",
+          tab:
+            value === "reference" || value === "playground" ? value : "guide",
           resource: prev.resource,
           method: prev.method,
         }),
@@ -76,7 +81,11 @@ function DocsRoute() {
         </p>
       </section>
 
-      <Tabs value={docsTab(search)} onValueChange={setTab} className="space-y-4">
+      <Tabs
+        value={docsTab(search)}
+        onValueChange={setTab}
+        className="space-y-4"
+      >
         <TabsList>
           <TabsTrigger value="guide">Guide</TabsTrigger>
           <TabsTrigger value="reference">Reference</TabsTrigger>
@@ -84,7 +93,11 @@ function DocsRoute() {
         </TabsList>
 
         <TabsContent value="guide">
-          <GuidePanel />
+          <GuidePanel
+            competition={competition}
+            season={season}
+            onOpenPlayground={setPlaygroundSelection}
+          />
         </TabsContent>
 
         <TabsContent value="reference">

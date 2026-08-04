@@ -4,7 +4,11 @@ import { Link, createFileRoute } from "@tanstack/react-router"
 import { buildLandingSearch } from "@/lib/landing-search"
 import { playerSearchSchema } from "@/lib/player-search"
 import { buildTeamSearch } from "@/lib/team-search"
-import { useClub, usePersonProfile, usePersonSeasonRegistration } from "@/lib/hooks"
+import {
+  useClub,
+  usePersonProfile,
+  usePersonSeasonRegistration,
+} from "@/lib/hooks"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -23,6 +27,8 @@ import {
   SectionNav,
 } from "@/components/player/page-sections"
 import { personDisplayName } from "@/components/player/format"
+import { SdkExampleBanner } from "@/components/docs/sdk-example-banner"
+import { buildPageHead } from "@/lib/site-meta"
 import { Skeleton } from "@/components/ui/skeleton"
 
 const GameTrend = lazy(() =>
@@ -57,17 +63,35 @@ const ScoringShares = lazy(() =>
 
 export const Route = createFileRoute("/player/$personCode")({
   validateSearch: playerSearchSchema,
+  head: () =>
+    buildPageHead({
+      title: "Player stats",
+      description:
+        "Player profile and analytics powered by euroleague-api — season stats, shot chart, and API vs calculated metrics.",
+      path: "player",
+    }),
   component: PlayerRoute,
 })
 
 function PlayerRoute() {
   const { personCode } = Route.useParams()
   const search = Route.useSearch()
-  const { competition, season, club: clubFromSearch, shotView, shotClass } = search
+  const {
+    competition,
+    season,
+    club: clubFromSearch,
+    shotView,
+    shotClass,
+  } = search
   const profile = usePersonProfile(competition, personCode)
-  const registration = usePersonSeasonRegistration(competition, personCode, season, {
-    enabled: clubFromSearch == null,
-  })
+  const registration = usePersonSeasonRegistration(
+    competition,
+    personCode,
+    season,
+    {
+      enabled: clubFromSearch == null,
+    }
+  )
   const clubCode = clubFromSearch ?? registration.data?.club.code
   const club = useClub(competition, season, clubCode ?? "")
   const clubName = club.data?.name ?? registration.data?.club.name ?? clubCode
@@ -120,6 +144,16 @@ function PlayerRoute() {
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
+
+      <SdkExampleBanner
+        competition={competition}
+        season={season}
+        methods={[
+          { resource: "people", method: "getSeasonStats" },
+          { resource: "players", method: "getStats" },
+          { resource: "shots", method: "getGame" },
+        ]}
+      />
 
       <PlayerHeader
         competition={competition}
