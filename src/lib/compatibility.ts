@@ -1,5 +1,5 @@
 /** Pinned SDK version from package.json — update on dep bump. */
-export const SDK_VERSION = "1.2.0"
+export const SDK_VERSION = "1.2.1"
 
 /** Last date bounded @live e2e passed against the real API (YYYY-MM-DD). */
 export const LAST_LIVE_VERIFICATION = "2026-07-31"

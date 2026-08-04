@@ -42,8 +42,8 @@ importers:
         specifier: ^2.1.1
         version: 2.1.1
       euroleague-api:
-        specifier: ^1.2.0
-        version: 1.2.0
+        specifier: ^1.2.1
+        version: 1.2.1
       react:
         specifier: ^19.2.6
         version: 19.2.7
@@ -2019,8 +2019,8 @@ packages:
     resolution: {integrity: sha512-aIL5Fx7mawVa300al2BnEE4iNvo1qETxLrPI/o05L7z6go7fCw1J6EQmbK4FmJ2AS7kgVF/KEZWufBfdClMcPg==}
     engines: {node: '>= 0.6'}
 
-  euroleague-api@1.2.0:
-    resolution: {integrity: sha512-IFlwyfHfdTe8GRF6Nfwl4S5wnMP5d7TxfSa3CKoTazuQ7g9hpXft9nX1no58nY+LIGKleK+67pVqk4NSp5poJA==}
+  euroleague-api@1.2.1:
+    resolution: {integrity: sha512-F6DNYMUh3oBcAVX+ph5WkNRBP5wskFnB7QJ4Tg1CaVtnDtRF5SuPZCCQ2g8cjDLi2Cqns7ZmpRt5I2Jb5+HEQw==}
     engines: {node: '>=20'}
 
   eventemitter3@5.0.4:
@@ -5492,7 +5492,7 @@ snapshots:
 
   etag@1.8.1: {}
 
-  euroleague-api@1.2.0:
+  euroleague-api@1.2.1:
     dependencies:
       zod: 4.4.3
 
