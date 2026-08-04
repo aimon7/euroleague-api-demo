@@ -1,3 +1,7 @@
+import {
+  BROWSER_CLIENT_SNIPPET,
+  BROWSER_LIVE_FEED_CLIENT_SNIPPET,
+} from "./browser-snippet"
 import type { ResourceName } from "./types"
 
 export type SdkRecipe = {
@@ -29,7 +33,7 @@ export const SDK_RECIPES: SdkRecipe[] = [
     method: "getRound",
     code: `import { EuroleagueClient } from "euroleague-api"
 
-const client = new EuroleagueClient({ competition: "euroleague" })
+${BROWSER_CLIENT_SNIPPET}
 
 const table = await client.standings.getRound({
   season: 2025,
@@ -53,7 +57,7 @@ console.log(table[0])`,
     method: "getRoster",
     code: `import { EuroleagueClient } from "euroleague-api"
 
-const client = new EuroleagueClient({ competition: "euroleague" })
+${BROWSER_CLIENT_SNIPPET}
 
 const roster = await client.clubs.getRoster({
   season: 2025,
@@ -75,7 +79,7 @@ console.log(roster.filter((m) => m.typeName === "Player").length)`,
     method: "getStats",
     code: `import { EuroleagueClient } from "euroleague-api"
 
-const client = new EuroleagueClient({ competition: "euroleague" })
+${BROWSER_CLIENT_SNIPPET}
 
 const stats = await client.players.getStats({
   season: 2025,
@@ -98,11 +102,7 @@ console.log(stats.find((r) => String(r.player).includes("Nunn"))?.points)`,
     method: "getGame",
     code: `import { EuroleagueClient } from "euroleague-api"
 
-const client = new EuroleagueClient({
-  competition: "euroleague",
-  retries: 2,
-  liveFeedIntervalMs: 250,
-})
+${BROWSER_LIVE_FEED_CLIENT_SNIPPET}
 
 const gameCode = 1
 const season = 2025
@@ -118,7 +118,7 @@ console.log(box, events.length)`,
     summary: "Fan out per-game shot feeds for an entire round with SDK pacing.",
     returns: "Concatenated shot events for every game in the round.",
     requestCost:
-      "~N games in the round (paced ~250ms apart on live.euroleague.net)",
+      "1 schedule + N game feeds (N+1 total; paced ~250ms apart on live.euroleague.net)",
     runtime:
       "Node recommended for large rounds; browser works for small samples",
     commonFailure:
@@ -127,11 +127,7 @@ console.log(box, events.length)`,
     method: "getRound",
     code: `import { EuroleagueClient } from "euroleague-api"
 
-const client = new EuroleagueClient({
-  competition: "euroleague",
-  retries: 2,
-  liveFeedIntervalMs: 250,
-})
+${BROWSER_LIVE_FEED_CLIENT_SNIPPET}
 
 // Start with a single round — not a full season.
 const shots = await client.shots.getRound({

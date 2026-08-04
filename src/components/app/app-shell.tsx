@@ -21,12 +21,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-svh flex-col bg-background text-foreground">
       <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
-        <div className="container mx-auto flex h-14 items-center justify-between gap-4 px-4">
-          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+        <div className="container mx-auto px-4">
+          <div className="flex h-14 items-center gap-3 sm:gap-4">
             <Link
               to="/"
               search={homeSearch}
-              className="flex min-w-0 items-center gap-2 font-heading text-lg font-semibold tracking-tight"
+              className="flex min-w-0 shrink-0 items-center gap-2 font-heading text-lg font-semibold tracking-tight sm:max-w-none"
             >
               <img
                 src={brandLogoUrl}
@@ -38,7 +38,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               />
               <span className="truncate">EuroLeague API Demo</span>
             </Link>
-            <nav className="flex items-center gap-3 text-sm">
+            <nav className="flex shrink-0 items-center gap-3 text-sm">
               <Link
                 to="/docs"
                 search={{ competition, season }}
@@ -55,8 +55,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                 GitHub
               </a>
             </nav>
+            <div className="ml-auto hidden items-center gap-2 sm:flex">
+              <ThemeToggle />
+              <CompetitionSeasonControls />
+            </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-end gap-2 border-t py-2 sm:hidden">
             <ThemeToggle />
             <CompetitionSeasonControls />
           </div>

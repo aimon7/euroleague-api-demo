@@ -27,12 +27,12 @@ import { buildPageHead } from "@/lib/site-meta"
 
 export const Route = createFileRoute("/team/$clubCode")({
   validateSearch: teamSearchSchema,
-  head: () =>
+  head: ({ params }) =>
     buildPageHead({
       title: "Team stats",
       description:
         "Club roster and team analytics powered by euroleague-api — advanced stats with API vs calculated labels.",
-      path: "team",
+      path: `team/${encodeURIComponent(params.clubCode)}`,
     }),
   component: TeamRoute,
 })

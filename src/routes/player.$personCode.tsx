@@ -63,12 +63,12 @@ const ScoringShares = lazy(() =>
 
 export const Route = createFileRoute("/player/$personCode")({
   validateSearch: playerSearchSchema,
-  head: () =>
+  head: ({ params }) =>
     buildPageHead({
       title: "Player stats",
       description:
         "Player profile and analytics powered by euroleague-api — season stats, shot chart, and API vs calculated metrics.",
-      path: "player",
+      path: `player/${encodeURIComponent(params.personCode)}`,
     }),
   component: PlayerRoute,
 })

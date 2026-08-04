@@ -16,6 +16,7 @@ import {
 import { CodeSnippet } from "@/components/docs/code-snippet"
 import { CompatibilityStrip } from "@/components/docs/compatibility-strip"
 import { RecipesPanel } from "@/components/docs/recipes-panel"
+import { BROWSER_FETCH_FN } from "@/lib/docs/browser-snippet"
 import { RESOURCE_NAMES } from "@/lib/docs/types"
 import type { ResourceName } from "@/lib/docs/types"
 import type { AppSearch } from "@/lib/search"
@@ -49,18 +50,6 @@ const stats = await client.players.getStats({
   season: 2025,
   type: "traditional",
   mode: "PerGame",
-})`
-
-const BROWSER_FETCH_SNIPPET = `function browserFetch(input: RequestInfo | URL, init?: RequestInit) {
-  const headers = new Headers(init?.headers)
-  headers.delete("accept") // avoid poisoned CORS cache on Accept: application/json
-  return globalThis.fetch(input, { ...init, headers })
-}
-
-const client = new EuroleagueClient({
-  competition: "euroleague",
-  fetch: browserFetch,
-  retry: { retries: 2 },
 })`
 
 type GuidePanelProps = {
@@ -123,7 +112,15 @@ export function GuidePanel({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <CodeSnippet code={BROWSER_FETCH_SNIPPET} />
+          <CodeSnippet
+            code={`${BROWSER_FETCH_FN}
+
+const client = new EuroleagueClient({
+  competition: "euroleague",
+  fetch: browserFetch,
+  retry: { retries: 2 },
+})`}
+          />
         </CardContent>
       </Card>
 

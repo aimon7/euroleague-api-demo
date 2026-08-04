@@ -92,6 +92,11 @@ function PlaygroundForm({
   const [runError, setRunError] = useState<unknown>(null)
   const [response, setResponse] = useState<unknown>(undefined)
 
+  const clearResults = () => {
+    setResponse(undefined)
+    setRunError(null)
+  }
+
   const parsedParams = useMemo(
     () => buildInvokeParams(methodDef.params, formValues, playgroundCtx),
     [methodDef.params, formValues, playgroundCtx]
@@ -99,7 +104,7 @@ function PlaygroundForm({
 
   const runPlayground = async () => {
     setIsRunning(true)
-    setRunError(null)
+    clearResults()
     try {
       const params = buildInvokeParams(
         methodDef.params,
@@ -144,6 +149,7 @@ function PlaygroundForm({
               value={resource}
               onValueChange={(value) => {
                 if (!value || !isResourceName(value)) return
+                clearResults()
                 const first = METHOD_CATALOG.find(
                   (entry) => entry.resource === value
                 )
@@ -170,7 +176,10 @@ function PlaygroundForm({
             <Select
               value={methodDef.method}
               onValueChange={(value) => {
-                if (value) onSelectionChange(resource, value)
+                if (value) {
+                  clearResults()
+                  onSelectionChange(resource, value)
+                }
               }}
             >
               <SelectTrigger id="playground-method" className="w-full">
@@ -213,9 +222,10 @@ function PlaygroundForm({
             <ParamForm
               fields={methodDef.params}
               values={formValues}
-              onChange={(name, value) =>
+              onChange={(name, value) => {
+                clearResults()
                 setFormValues((prev) => ({ ...prev, [name]: value }))
-              }
+              }}
             />
             <Button
               type="button"

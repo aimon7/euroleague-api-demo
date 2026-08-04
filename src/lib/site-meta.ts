@@ -26,7 +26,7 @@ export function buildPageHead({ title, description, path }: PageMeta) {
       { property: "og:description", content: description },
       { property: "og:url", content: url },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:card", content: "summary" },
       { name: "twitter:title", content: fullTitle },
       { name: "twitter:description", content: description },
     ],
