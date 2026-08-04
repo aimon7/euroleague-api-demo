@@ -17,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { StarSdkCta } from "@/components/docs/star-sdk-cta"
 import { CodeSnippet } from "@/components/docs/code-snippet"
 import { ParamForm } from "@/components/docs/param-form"
 import { ResponseViewer } from "@/components/docs/response-viewer"
@@ -42,10 +43,10 @@ type PlaygroundPanelProps = {
 }
 
 function toFormValues(
-  defaults: Record<string, unknown>,
+  defaults: Record<string, unknown>
 ): Record<string, string> {
   return Object.fromEntries(
-    Object.entries(defaults).map(([key, value]) => [key, String(value)]),
+    Object.entries(defaults).map(([key, value]) => [key, String(value)])
   )
 }
 
@@ -55,7 +56,7 @@ function resolveResource(resourceProp: ResourceName | undefined): ResourceName {
 
 function resolveMethodDef(
   resource: ResourceName,
-  methodProp: string | undefined,
+  methodProp: string | undefined
 ): MethodDef {
   const methods = METHOD_CATALOG.filter((entry) => entry.resource === resource)
   return methods.find((entry) => entry.method === methodProp) ?? methods[0]
@@ -80,29 +81,43 @@ function PlaygroundForm({
 }: PlaygroundFormProps) {
   const playgroundCtx = useMemo(
     () => ({ competition, season }),
-    [competition, season],
+    [competition, season]
   )
   const defaultFormValues = useMemo(
     () => toFormValues(defaultValuesForMethod(methodDef, playgroundCtx)),
-    [methodDef, playgroundCtx],
+    [methodDef, playgroundCtx]
   )
   const [formValues, setFormValues] = useState(defaultFormValues)
   const [isRunning, setIsRunning] = useState(false)
   const [runError, setRunError] = useState<unknown>(null)
   const [response, setResponse] = useState<unknown>(undefined)
 
+  const clearResults = () => {
+    setResponse(undefined)
+    setRunError(null)
+  }
+
   const parsedParams = useMemo(
     () => buildInvokeParams(methodDef.params, formValues, playgroundCtx),
-    [methodDef.params, formValues, playgroundCtx],
+    [methodDef.params, formValues, playgroundCtx]
   )
 
   const runPlayground = async () => {
     setIsRunning(true)
-    setRunError(null)
+    clearResults()
     try {
-      const params = buildInvokeParams(methodDef.params, formValues, playgroundCtx)
+      const params = buildInvokeParams(
+        methodDef.params,
+        formValues,
+        playgroundCtx
+      )
       const client = getClient(competition)
-      const result = await invokeMethod(client, resource, methodDef.method, params)
+      const result = await invokeMethod(
+        client,
+        resource,
+        methodDef.method,
+        params
+      )
       setResponse(result)
     } catch (error) {
       setRunError(error)
@@ -124,14 +139,20 @@ function PlaygroundForm({
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <label className="text-sm font-medium" htmlFor="playground-resource">
+            <label
+              className="text-sm font-medium"
+              htmlFor="playground-resource"
+            >
               Resource
             </label>
             <Select
               value={resource}
               onValueChange={(value) => {
                 if (!value || !isResourceName(value)) return
-                const first = METHOD_CATALOG.find((entry) => entry.resource === value)
+                clearResults()
+                const first = METHOD_CATALOG.find(
+                  (entry) => entry.resource === value
+                )
                 if (first) onSelectionChange(value, first.method)
               }}
             >
@@ -155,7 +176,10 @@ function PlaygroundForm({
             <Select
               value={methodDef.method}
               onValueChange={(value) => {
-                if (value) onSelectionChange(resource, value)
+                if (value) {
+                  clearResults()
+                  onSelectionChange(resource, value)
+                }
               }}
             >
               <SelectTrigger id="playground-method" className="w-full">
@@ -178,8 +202,8 @@ function PlaygroundForm({
             <Alert>
               <AlertTitle>Large response</AlertTitle>
               <AlertDescription>
-                Round/season aggregations can return very large payloads. Results
-                may be truncated in the viewer.
+                Round/season aggregations can return very large payloads.
+                Results may be truncated in the viewer.
               </AlertDescription>
             </Alert>
           ) : null}
@@ -198,9 +222,10 @@ function PlaygroundForm({
             <ParamForm
               fields={methodDef.params}
               values={formValues}
-              onChange={(name, value) =>
+              onChange={(name, value) => {
+                clearResults()
                 setFormValues((prev) => ({ ...prev, [name]: value }))
-              }
+              }}
             />
             <Button
               type="button"
@@ -223,6 +248,7 @@ function PlaygroundForm({
             <CardContent className="space-y-6 pt-6">
               <CodeSnippet code={snippet} />
               <ResponseViewer value={response} />
+              <StarSdkCta />
             </CardContent>
           </Card>
         ) : null}
@@ -242,12 +268,12 @@ export function PlaygroundPanel({
   const methodDef = resolveMethodDef(resource, methodProp)
   const methods = useMemo(
     () => METHOD_CATALOG.filter((entry) => entry.resource === resource),
-    [resource],
+    [resource]
   )
 
   return (
     <PlaygroundForm
-      key={`${resource}.${methodDef.method}`}
+      key={`${competition}.${season}.${resource}.${methodDef.method}`}
       competition={competition}
       season={season}
       resource={resource}

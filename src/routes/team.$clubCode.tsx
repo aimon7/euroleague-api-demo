@@ -22,9 +22,18 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { TeamHeader } from "@/components/team/team-header"
 import { RosterPanel } from "@/components/team/roster-panel"
 import { TeamStatsPanel } from "@/components/team/team-stats-panel"
+import { SdkExampleBanner } from "@/components/docs/sdk-example-banner"
+import { buildPageHead } from "@/lib/site-meta"
 
 export const Route = createFileRoute("/team/$clubCode")({
   validateSearch: teamSearchSchema,
+  head: ({ params }) =>
+    buildPageHead({
+      title: "Team stats",
+      description:
+        "Club roster and team analytics powered by euroleague-api — advanced stats with API vs calculated labels.",
+      path: `team/${encodeURIComponent(params.clubCode)}`,
+    }),
   component: TeamRoute,
 })
 
@@ -67,7 +76,10 @@ function TeamRoute() {
           <BreadcrumbItem>
             <BreadcrumbLink
               render={
-                <Link to="/" search={buildLandingSearch({ competition, season })}>
+                <Link
+                  to="/"
+                  search={buildLandingSearch({ competition, season })}
+                >
                   Home
                 </Link>
               }
@@ -80,9 +92,22 @@ function TeamRoute() {
         </BreadcrumbList>
       </Breadcrumb>
 
+      <SdkExampleBanner
+        competition={competition}
+        season={season}
+        methods={[
+          { resource: "clubs", method: "getRoster" },
+          { resource: "teams", method: "getStats" },
+        ]}
+      />
+
       <TeamHeader club={club} />
 
-      <Tabs value={teamPanel(search)} onValueChange={setPanel} className="space-y-4">
+      <Tabs
+        value={teamPanel(search)}
+        onValueChange={setPanel}
+        className="space-y-4"
+      >
         <TabsList>
           <TabsTrigger value="roster">Roster</TabsTrigger>
           <TabsTrigger value="stats">Stats</TabsTrigger>
@@ -97,7 +122,11 @@ function TeamRoute() {
           />
         </TabsContent>
         <TabsContent value="stats">
-          <TeamStatsPanel competition={competition} season={season} clubCode={clubCode} />
+          <TeamStatsPanel
+            competition={competition}
+            season={season}
+            clubCode={clubCode}
+          />
         </TabsContent>
       </Tabs>
     </div>

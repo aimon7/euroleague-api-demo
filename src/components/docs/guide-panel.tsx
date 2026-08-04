@@ -13,7 +13,17 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { CodeSnippet } from "@/components/docs/code-snippet"
+import { CompatibilityStrip } from "@/components/docs/compatibility-strip"
+import { RecipesPanel } from "@/components/docs/recipes-panel"
+import {
+  BROWSER_CLIENT_SNIPPET,
+  BROWSER_FETCH_FN,
+} from "@/lib/docs/browser-snippet"
 import { RESOURCE_NAMES } from "@/lib/docs/types"
+import type { ResourceName } from "@/lib/docs/types"
+import type { AppSearch } from "@/lib/search"
+import { SDK_REPO_URL } from "@/lib/site-meta"
 
 const RESOURCE_SUMMARY: Record<(typeof RESOURCE_NAMES)[number], string> = {
   boxscore: "getGame, getPlayerStats, getQuarterScores, …",
@@ -33,9 +43,33 @@ const RESOURCE_SUMMARY: Record<(typeof RESOURCE_NAMES)[number], string> = {
   teams: "getStats, getLeaders, getStatsRange, …",
 }
 
-export function GuidePanel() {
+const INSTALL_SNIPPET = "npm install euroleague-api"
+
+const QUICK_START_SNIPPET = `import { EuroleagueClient } from "euroleague-api"
+
+${BROWSER_CLIENT_SNIPPET}
+
+const stats = await client.players.getStats({
+  season: 2025,
+  type: "traditional",
+  mode: "PerGame",
+})`
+
+type GuidePanelProps = {
+  competition: AppSearch["competition"]
+  season: number
+  onOpenPlayground: (resource: ResourceName, method: string) => void
+}
+
+export function GuidePanel({
+  competition,
+  season,
+  onOpenPlayground,
+}: GuidePanelProps) {
   return (
     <div className="space-y-6">
+      <CompatibilityStrip />
+
       <section className="space-y-2">
         <h2 className="font-heading text-2xl font-semibold tracking-tight">
           euroleague-api SDK
@@ -47,33 +81,49 @@ export function GuidePanel() {
         </p>
       </section>
 
+      <RecipesPanel
+        competition={competition}
+        season={season}
+        onOpenPlayground={onOpenPlayground}
+      />
+
       <Card>
         <CardHeader>
           <CardTitle>Install</CardTitle>
         </CardHeader>
         <CardContent>
-          <pre className="overflow-x-auto rounded-lg bg-muted/50 p-4 text-sm">
-            <code>npm install euroleague-api</code>
-          </pre>
+          <CodeSnippet code={INSTALL_SNIPPET} />
+        </CardContent>
+      </Card>
+
+      <Card role="region" aria-labelledby="guide-quick-start-title">
+        <CardHeader>
+          <CardTitle id="guide-quick-start-title">Quick start</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <CodeSnippet code={QUICK_START_SNIPPET} />
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>Quick start</CardTitle>
+          <CardTitle>Browser integration</CardTitle>
+          <CardDescription>
+            In browsers, drop the forced <code>Accept: application/json</code>{" "}
+            header so Cloudflare serves the CORS-healthy cache variant. This
+            demo uses the pattern in <code>src/lib/euroleague.ts</code>.
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <pre className="overflow-x-auto rounded-lg bg-muted/50 p-4 text-sm leading-relaxed">
-            <code>{`import { EuroleagueClient } from "euroleague-api"
+          <CodeSnippet
+            code={`${BROWSER_FETCH_FN}
 
-const client = new EuroleagueClient({ competition: "euroleague" })
-
-const stats = await client.players.getStats({
-  season: 2025,
-  type: "traditional",
-  mode: "PerGame",
-})`}</code>
-          </pre>
+const client = new EuroleagueClient({
+  competition: "euroleague",
+  fetch: browserFetch,
+  retry: { retries: 2 },
+})`}
+          />
         </CardContent>
       </Card>
 
@@ -167,11 +217,11 @@ const stats = await client.players.getStats({
           <p>
             <a
               className="underline underline-offset-2"
-              href="https://github.com/aimon7/euroleague-api#readme"
+              href={SDK_REPO_URL}
               target="_blank"
               rel="noreferrer"
             >
-              Full README on GitHub
+              SDK source on GitHub
             </a>
           </p>
         </CardContent>
