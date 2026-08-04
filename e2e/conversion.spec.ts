@@ -94,6 +94,58 @@ test("conversion: playground clears star CTA after failed run", async ({
   ).not.toBeVisible()
 })
 
+test("conversion: playground clears star CTA when season changes", async ({
+  page,
+}) => {
+  await mockEuroleagueApi(page)
+  await page.goto(
+    "/docs?tab=playground&resource=standings&method=getRound&competition=euroleague&season=2025",
+    { waitUntil: "load" }
+  )
+
+  await page.getByRole("button", { name: "Run" }).click()
+  await expect(page.getByText(/Star euroleague-api on GitHub/i)).toBeVisible({
+    timeout: 15_000,
+  })
+
+  await page.getByRole("combobox", { name: "Season" }).click()
+  await page.getByRole("option", { name: "2024-25" }).click()
+
+  await expect(
+    page.getByText(/Star euroleague-api on GitHub/i)
+  ).not.toBeVisible()
+})
+
+test("conversion: playground clears star CTA when competition changes", async ({
+  page,
+}) => {
+  await mockEuroleagueApi(page)
+  await page.goto(
+    "/docs?tab=playground&resource=standings&method=getRound&competition=euroleague&season=2025",
+    { waitUntil: "load" }
+  )
+
+  await page.getByRole("button", { name: "Run" }).click()
+  await expect(page.getByText(/Star euroleague-api on GitHub/i)).toBeVisible({
+    timeout: 15_000,
+  })
+
+  await page.getByRole("combobox", { name: "Competition" }).click()
+  await page.getByRole("option", { name: "EuroCup" }).click()
+
+  await expect(
+    page.getByText(/Star euroleague-api on GitHub/i)
+  ).not.toBeVisible()
+})
+
+test("conversion: docs quick start includes browserFetch", async ({ page }) => {
+  await mockEuroleagueApi(page)
+  await page.goto("/docs", { waitUntil: "load" })
+
+  await expect(page.getByText("Quick start")).toBeVisible()
+  await expect(page.getByText("function browserFetch(").first()).toBeVisible()
+})
+
 test("conversion: page meta description present", async ({ page }) => {
   await mockEuroleagueApi(page)
   await page.goto("/docs", { waitUntil: "load" })

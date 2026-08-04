@@ -16,7 +16,10 @@ import {
 import { CodeSnippet } from "@/components/docs/code-snippet"
 import { CompatibilityStrip } from "@/components/docs/compatibility-strip"
 import { RecipesPanel } from "@/components/docs/recipes-panel"
-import { BROWSER_FETCH_FN } from "@/lib/docs/browser-snippet"
+import {
+  BROWSER_CLIENT_SNIPPET,
+  BROWSER_FETCH_FN,
+} from "@/lib/docs/browser-snippet"
 import { RESOURCE_NAMES } from "@/lib/docs/types"
 import type { ResourceName } from "@/lib/docs/types"
 import type { AppSearch } from "@/lib/search"
@@ -44,7 +47,7 @@ const INSTALL_SNIPPET = "npm install euroleague-api"
 
 const QUICK_START_SNIPPET = `import { EuroleagueClient } from "euroleague-api"
 
-const client = new EuroleagueClient({ competition: "euroleague" })
+${BROWSER_CLIENT_SNIPPET}
 
 const stats = await client.players.getStats({
   season: 2025,

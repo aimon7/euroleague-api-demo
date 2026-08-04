@@ -273,7 +273,7 @@ export function PlaygroundPanel({
 
   return (
     <PlaygroundForm
-      key={`${resource}.${methodDef.method}`}
+      key={`${competition}.${season}.${resource}.${methodDef.method}`}
       competition={competition}
       season={season}
       resource={resource}
